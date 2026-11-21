@@ -117,7 +117,7 @@ try {
         $changes = [IO.File]::ReadAllText((Join-Path $repo 'CHANGELOG.md'))
         $sec = [regex]::Match($changes, "(?ms)^## $([regex]::Escape($version))\b[^\n]*\n(.*?)(?=^## |\z)")
         $notes = if ($sec.Success) { $sec.Groups[1].Value.Trim() } else { "DXF Viewer $version" }
-        $notes += "`n`n**Install:** download ``DXF-Viewer-$version-setup.exe`` and run it (per-user, no admin rights). Or unzip the portable build and run ``DXFView.exe``."
+        $notes += "`n`nInstall: download DXF-Viewer-$version-setup.exe and run it (per-user, no admin rights), or unzip the portable zip and run DXFView.exe."
         . (Join-Path $PSScriptRoot 'github.ps1')
         Publish-GitHubRelease -Repo $GitHubRepo -Version $version -Files @($setup, $zip) -Notes $notes
     }
