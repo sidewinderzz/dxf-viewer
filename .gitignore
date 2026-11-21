@@ -1,0 +1,15 @@
+/target/
+/dist/
+*.exe
+*.pdb
+*.zip
+*.tmp
+*.log
+github-token.txt
+update-settings.json
+settings.json
+restore.txt
+.vscode/
+.idea/
+.claude/
+Thumbs.db

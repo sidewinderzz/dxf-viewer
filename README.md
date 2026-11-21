@@ -1,0 +1,78 @@
+# DXF Viewer
+
+A fast, free, native Windows viewer for DXF drawings (and DWG through a free converter), written in Rust, with Fusion-style measuring for checking parts. Open a file, click two things, read the distance.
+
+![DXF Viewer icon](assets/generated/dxf-256.png)
+
+## Download
+
+Get the latest `DXF-Viewer-X.Y.Z-setup.exe` from [Releases](https://github.com/sidewinderzz/dxf-viewer/releases/latest) and run it. It installs per-user (no admin rights) and can register itself for `.dxf` and `.dwg` files. A portable zip is attached too: unzip it and run `DXFView.exe`.
+
+Windows may show a SmartScreen warning because the installer isn't code-signed. Choose **More info → Run anyway**.
+
+## Using it
+
+- **Open**: double-click a `.dxf` in Explorer, drag a file onto the window, or press Ctrl+O.
+- **Navigate**: use the wheel to zoom at the cursor, drag with any mouse button to pan, and press **F** (or double-click empty space) to fit.
+- **Measure**: hover to highlight. Near endpoints, midpoints and centers a snap marker appears. Click one or two items:
+
+| Selection | Results |
+|---|---|
+| Line | Length, angle, ΔX/ΔY |
+| Circle / arc | Diameter, radius, circumference / arc length, included angle |
+| 2 points | Distance, ΔX, ΔY, angle |
+| 2 parallel lines | **Perpendicular distance**, overlap, gap |
+| 2 collinear lines | **Gap** between them, overall span |
+| 2 non-parallel lines | **Angle**, minimum distance, intersection |
+| 2 circles | **Center to center**, **edge to edge (nearest)**, farthest, inside wall gap, concentric radial gap |
+| Line + circle | **Center to line**, **edge to line**, farthest edge |
+| Point + circle | To edge (nearest), to center, to far edge |
+| Anything + curve | Minimum distance |
+
+  Click any value to copy it, or press Ctrl+C to copy the main one. Esc clears the selection.
+- **Units**: the file's `$INSUNITS` is honoured. Display units can be mm or inches with 0–6 decimals, and unitless files can be read as mm or inches.
+- **Layers**: toggle the layers in the side panel.
+
+Supported: ASCII and binary DXF (R12 through 2018+) with lines, circles, arcs, polylines with bulges, splines, ellipses, points, text, MTEXT, attributes, solids, leaders, dimensions and nested, arrayed or mirrored block inserts. Hatch fills aren't drawn.
+
+### DWG
+
+DWG is Autodesk's closed format. When the free [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter) (or LibreDWG's `dwg2dxf`) is installed, DXF Viewer converts DWG files automatically and caches the result in `%LOCALAPPDATA%\DXFViewer\dwg-cache`.
+
+### Making it the default for .dxf
+
+If another program already owns `.dxf`, Windows keeps that choice. Use the installer's finish-page checkbox or **Help → Make default** to pick DXF Viewer in Windows Default Apps.
+
+## Updates
+
+A few seconds after startup and then every four hours the app checks:
+
+1. **A local update folder**, by default `%USERPROFILE%\Downloads\DXF-Viewer-Updates`, for a newer `DXF-Viewer-X.Y.Z-setup.exe`. Handy for testing your own builds.
+2. **GitHub Releases** of this repository (anonymous, no account needed).
+
+Either source can be switched off in **Help → Updates**. A found update is copied into a SHA-256 verified cache, and **Restart and update** runs the installer silently and reopens the drawing you had open. The app never sends anything except the GitHub release check.
+
+## Building from source
+
+You need Rust (the version is pinned in `rust-toolchain.toml`; `rustup` installs it automatically) and, for the installer, [NSIS](https://nsis.sourceforge.io/). `windres` (from MinGW or w64devkit) embeds the icon and version info; without it the build still works with a default icon.
+
+```powershell
+./scripts/build.ps1 -Fast -Run      # quick iteration: incremental build and launch, no installer
+./scripts/build.ps1                 # release build + portable zip + installer at the current version
+./scripts/build.ps1 -Bump           # bump the patch version first (installed copies only offer newer versions)
+./scripts/build.ps1 -Bump -GitHub   # ...and publish it as a GitHub release
+```
+
+Outputs go to `dist\`, and the installer is also copied into the local update folder (skip with `-NoPublish`). `-GitHub` uses the same GitHub sign-in as `git push` (Git Credential Manager) or `GITHUB_TOKEN`, and only keeps it in memory.
+
+`scripts/env.ps1` sets up the environment: if a `rust-tools` folder (rustup, cargo and w64devkit) sits next to the repo it's used, and build output is cached in a sibling `rust-target-dxf` folder so later builds only recompile this crate. It also remaps local paths so your user name isn't embedded in the exe.
+
+Other useful commands:
+
+- `cargo test` runs the parser, geometry and measurement tests.
+- `DXFView.exe --check file.dxf` parses a file without opening a window and prints a summary.
+- `DXFView.exe --qa-shot out.png [--qa-pick x,y] [--qa-hover x,y] [--qa-zoom f] file.dxf` renders a screenshot for visual checks.
+
+## License
+
+[MIT](LICENSE). Free to use, modify and share.
