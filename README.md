@@ -47,6 +47,24 @@ The **Search** tab (Ctrl+F) finds every DXF and DWG on your computer as you type
 
 Supported: ASCII and binary DXF (R12 through 2018+) with lines, circles, arcs, polylines with bulges, splines, ellipses, points, text, MTEXT, attributes, solids, leaders, dimensions and nested, arrayed or mirrored block inserts. Hatch fills aren't drawn.
 
+### Send to another program
+
+DXF Viewer can hand a drawing to another program (a nesting, CAM or machine-control app) that watches an inbox folder. List the programs in `%LOCALAPPDATA%\DXFViewer\send-targets.json`:
+
+```json
+[{ "name": "My CAM", "inbox": "%LOCALAPPDATA%\\MyCam\\Inbox" }]
+```
+
+A **Send to My CAM** button then appears in the preview pane, the right-click menu and the viewer, as long as the folder that holds the inbox exists. Each send copies the drawing into the inbox as `<unix-time>-<name>.dxf`, then writes `<unix-time>-<name>.json`:
+
+```json
+{ "format": "drawing-inbox/1", "file": "1765100000-bracket.dxf", "original_name": "bracket.dxf",
+  "source_path": "C:\\Parts\\bracket.dxf", "sent_at": 1765100000, "sender": "DXF Viewer",
+  "sender_version": "0.2.1", "size_bytes": 3120 }
+```
+
+Both files are written under a `.part` name and then renamed, the `.json` last, so a receiving app can treat a `.json` file as the signal that a drawing is complete.
+
 ### DWG
 
 DWG is Autodesk's closed format. When the free [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter) (or LibreDWG's `dwg2dxf`) is installed, DXF Viewer converts DWG files automatically and caches the result in `%LOCALAPPDATA%\DXFViewer\dwg-cache`.

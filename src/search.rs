@@ -67,11 +67,13 @@ struct Prefs {
     dxf: bool,
     dwg: bool,
     preview_pane: bool,
+    /// Drive/folder chip selected (None = all locations).
+    location: Option<String>,
     roots: Vec<Root>,
 }
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { view: ViewMode::Tiles, sort: Sort::Best, reverse: false, dxf: true, dwg: true, preview_pane: true, roots: vec![] }
+        Prefs { view: ViewMode::Tiles, sort: Sort::Best, reverse: false, dxf: true, dwg: true, preview_pane: true, location: None, roots: vec![] }
     }
 }
 impl Prefs {
@@ -123,7 +125,6 @@ pub struct Search {
     items: Vec<Item>,
     results: Vec<u32>,
     query: String,
-    location: Option<String>,
     dirty: bool,
     scan: Option<Arc<Scan>>,
     live_found: u64,
@@ -145,6 +146,11 @@ impl Search {
     pub fn new(ctx: &egui::Context, scan_now: bool) -> Self {
         let mut prefs = Prefs::load();
         prefs.roots = index::merge_roots(&prefs.roots);
+        if let Some(l) = &prefs.location
+            && !prefs.roots.iter().any(|r| r.enabled && &r.path == l)
+        {
+            prefs.location = None;
+        }
         let saved = index::load().unwrap_or_default();
         let items: Vec<Item> = saved.entries.iter().map(|(p, s, m)| Item::new(Entry { path: p.clone(), size: *s, mtime: *m })).collect();
         let mut s = Search {
@@ -153,7 +159,6 @@ impl Search {
             items,
             results: vec![],
             query: String::new(),
-            location: None,
             dirty: true,
             scan: None,
             live_found: 0,
@@ -184,8 +189,10 @@ impl Search {
         self.dirty = true;
     }
 
+    /// QA screenshots only: shows a view without saving it as the user's choice.
     pub fn set_view(&mut self, v: ViewMode) {
         self.prefs.view = v;
+        self.saved_prefs.view = v;
     }
 
     /// QA screenshots: show the top result in the preview pane.
@@ -256,7 +263,7 @@ impl Search {
 
     fn refilter(&mut self) {
         let terms: Vec<String> = self.query.to_lowercase().split_whitespace().map(|t| t.replace('/', "\\")).collect();
-        let loc = self.location.as_ref().map(|l| l.to_lowercase());
+        let loc = self.prefs.location.as_ref().map(|l| l.to_lowercase());
         let mut hits: Vec<(u32, i32)> = vec![];
         for (i, it) in self.items.iter().enumerate() {
             if (it.dwg && !self.prefs.dwg) || (!it.dwg && !self.prefs.dxf) {
@@ -371,14 +378,14 @@ impl Search {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 let enabled: Vec<Root> = self.prefs.roots.iter().filter(|r| r.enabled).cloned().collect();
-                if chip(ui, "All locations", self.location.is_none()).clicked() {
-                    self.location = None;
+                if chip(ui, "All locations", self.prefs.location.is_none()).clicked() {
+                    self.prefs.location = None;
                     self.dirty = true;
                 }
                 for r in &enabled {
-                    let on = self.location.as_deref() == Some(r.path.as_str());
+                    let on = self.prefs.location.as_deref() == Some(r.path.as_str());
                     if chip(ui, &r.label, on).clicked() {
-                        self.location = if on { None } else { Some(r.path.clone()) };
+                        self.prefs.location = if on { None } else { Some(r.path.clone()) };
                         self.dirty = true;
                     }
                 }
@@ -484,7 +491,7 @@ impl Search {
                         if let Some(s) = self.scan.take() {
                             s.cancel.store(true, Ordering::Relaxed);
                         }
-                        self.location = None;
+                        self.prefs.location = None;
                         self.rescan(&ctx);
                     }
                     if let Some((m, t)) = &self.toast
@@ -540,6 +547,11 @@ impl Search {
                 ui.ctx().copy_text(path.clone());
                 self.toast = Some(("Path copied".into(), Instant::now()));
             }
+            for target in crate::send::targets() {
+                if ui.button(format!("Send to {}", target.name)).on_hover_text(format!("Adds a copy to {}'s inbox", target.name)).clicked() {
+                    self.toast = Some((send_message(&target, &path), Instant::now()));
+                }
+            }
         });
     }
 
@@ -572,6 +584,11 @@ impl Search {
             Act::Copy => {
                 ui.ctx().copy_text(items[i as usize].path.clone());
                 *toast = Some(("Path copied".into(), Instant::now()));
+            }
+            Act::Send(k) => {
+                if let Some(target) = crate::send::targets().get(k) {
+                    *toast = Some((send_message(target, &items[i as usize].path), Instant::now()));
+                }
             }
         };
         let mut actions: Vec<(Act, u32)> = vec![];
@@ -678,6 +695,7 @@ enum Act {
     Open,
     Folder,
     Copy,
+    Send(usize),
 }
 
 fn item_menu(resp: &egui::Response, i: u32, actions: &mut Vec<(Act, u32)>) {
@@ -693,6 +711,11 @@ fn item_menu(resp: &egui::Response, i: u32, actions: &mut Vec<(Act, u32)>) {
         }
         if ui.button("Copy path").clicked() {
             actions.push((Act::Copy, i));
+        }
+        for (k, target) in crate::send::targets().iter().enumerate() {
+            if ui.button(format!("Send to {}", target.name)).clicked() {
+                actions.push((Act::Send(k), i));
+            }
         }
     });
 }
@@ -788,6 +811,14 @@ fn text(p: &egui::Painter, pos: Pos2, s: &str, size: f32, color: Color32, max_w:
     let h = g.size().y;
     p.galley(pos, g, color);
     h
+}
+
+/// Sends a drawing to another app's inbox and describes the outcome for a toast.
+pub fn send_message(target: &crate::send::Target, path: &str) -> String {
+    match crate::send::send(target, std::path::Path::new(path)) {
+        Ok(_) => format!("Sent {} to {}", index::file_name(path), target.name),
+        Err(e) => e,
+    }
 }
 
 pub fn show_in_folder(path: &str) {

@@ -1,5 +1,5 @@
-//! Procedural "file format" icon: a document page with a folded corner, a small CAD sketch and a
-//! coloured band carrying the format letters (DXF / DWG). Used by build.rs to produce the .ico files
+//! Procedural app/file icon: a rounded gradient tile with the format letters (DXF / DWG) and a thin
+//! dimension line. Used by build.rs to produce the .ico files
 //! embedded in the exe, and the RGBA window icon. Pure Rust, no font or image dependencies.
 
 type P = (f32, f32);
@@ -11,6 +11,7 @@ pub enum Label {
 }
 
 enum Shape {
+    #[allow(dead_code)]
     Poly(Vec<P>),
     /// Polyline strokes (round caps/joins) with a half-thickness.
     Stroke(Vec<Vec<P>>, f32),
@@ -20,6 +21,8 @@ enum Shape {
 struct Layer {
     shape: Shape,
     rgba: [f32; 4],
+    /// Vertical gradient: rgba at the top of the icon, this at the bottom.
+    bottom: Option<[f32; 4]>,
 }
 
 fn hex(c: u32) -> [f32; 4] {
@@ -77,67 +80,36 @@ fn letter(ch: char, x0: f32, top: f32, w: f32, h: f32, t: f32) -> Vec<Vec<P>> {
 }
 
 fn layers(label: Label) -> Vec<Layer> {
-    let page = vec![
-        (52.0, 14.0),
-        (168.0, 14.0),
-        (212.0, 58.0),
-        (212.0, 242.0),
-        (52.0, 242.0),
-    ];
-    let mut outline = page.clone();
-    outline.push(page[0]);
-    let band = match label {
-        Label::Dxf => hex(0x0696D7),
-        Label::Dwg => hex(0xD9531E),
+    // Rounded tile with a soft vertical gradient, bold white format letters and a thin
+    // dimension line underneath: a quiet nod to measuring.
+    let (top, bottom) = match label {
+        Label::Dxf => (hex(0x3AA6F5), hex(0x0A5BBE)),
+        Label::Dwg => (hex(0xF7A04F), hex(0xCC4A17)),
     };
     let letters: [char; 3] = match label {
         Label::Dxf => ['D', 'X', 'F'],
         Label::Dwg => ['D', 'W', 'G'],
     };
-    let (lw, gap, lh, top) = (52.0, 12.0, 56.0, 158.0);
+    let (lw, gap, lh, y0) = (52.0, 15.0, 70.0, 74.0);
     let x_start = 128.0 - (3.0 * lw + 2.0 * gap) * 0.5;
     let mut strokes = Vec::new();
     for (i, ch) in letters.iter().enumerate() {
-        strokes.extend(letter(*ch, x_start + i as f32 * (lw + gap), top, lw, lh, 9.0));
+        strokes.extend(letter(*ch, x_start + i as f32 * (lw + gap), y0, lw, lh, 9.0));
     }
+    let (dx0, dx1, dy) = (x_start + 6.0, 256.0 - x_start - 6.0, 186.0);
+    let white = hex(0xFFFFFF);
+    let mut faint = white;
+    faint[3] = 0.72;
     vec![
-        Layer { shape: Shape::Poly(page), rgba: hex(0xF5F7FA) },
-        Layer { shape: Shape::Stroke(vec![outline], 4.0), rgba: hex(0x7D8A97) },
+        Layer { shape: Shape::RoundRect { x0: 12.0, y0: 12.0, x1: 244.0, y1: 244.0, r: 58.0 }, rgba: top, bottom: Some(bottom) },
+        Layer { shape: Shape::Stroke(strokes, 9.5), rgba: white, bottom: None },
         Layer {
-            shape: Shape::Poly(vec![(168.0, 14.0), (168.0, 58.0), (212.0, 58.0)]),
-            rgba: hex(0xC8D1DA),
+            shape: Shape::Stroke(vec![vec![(dx0, dy), (dx1, dy)], vec![(dx0, dy - 11.0), (dx0, dy + 11.0)], vec![(dx1, dy - 11.0), (dx1, dy + 11.0)]], 3.2),
+            rgba: faint,
+            bottom: None,
         },
-        Layer {
-            shape: Shape::Stroke(vec![vec![(168.0, 14.0), (168.0, 58.0), (212.0, 58.0)]], 4.0),
-            rgba: hex(0x7D8A97),
-        },
-        // Little CAD sketch: a hole with centre mark and a dimension line.
-        Layer {
-            shape: Shape::Stroke(vec![arc(112.0, 88.0, 30.0, 30.0, 0.0, 360.0, 40)], 5.0),
-            rgba: hex(0x2B3640),
-        },
-        Layer {
-            shape: Shape::Stroke(
-                vec![
-                    vec![(100.0, 88.0), (124.0, 88.0)],
-                    vec![(112.0, 76.0), (112.0, 100.0)],
-                    vec![(76.0, 130.0), (186.0, 130.0)],
-                    vec![(76.0, 122.0), (76.0, 138.0)],
-                    vec![(186.0, 122.0), (186.0, 138.0)],
-                    vec![(160.0, 50.0), (160.0, 108.0)],
-                ],
-                3.0,
-            ),
-            rgba: hex(0x4A5866),
-        },
-        Layer {
-            shape: Shape::RoundRect { x0: 18.0, y0: 146.0, x1: 238.0, y1: 226.0, r: 12.0 },
-            rgba: band,
-        },
-        Layer { shape: Shape::Stroke(strokes, 7.5), rgba: hex(0xFFFFFF) },
     ]
 }
-
 fn inside_poly(poly: &[P], p: P) -> bool {
     let mut inside = false;
     let mut j = poly.len() - 1;
@@ -197,9 +169,16 @@ pub fn render(label: Label, size: u32) -> Vec<u8> {
                     let mut c = [0f32; 4];
                     for layer in &layers {
                         if covers(&layer.shape, p) {
-                            let a = layer.rgba[3];
+                            let col = match layer.bottom {
+                                Some(b) => {
+                                    let t = (p.1 / 256.0).clamp(0.0, 1.0);
+                                    [0, 1, 2, 3].map(|k| layer.rgba[k] + (b[k] - layer.rgba[k]) * t)
+                                }
+                                None => layer.rgba,
+                            };
+                            let a = col[3];
                             for k in 0..3 {
-                                c[k] = layer.rgba[k] * a + c[k] * (1.0 - a);
+                                c[k] = col[k] * a + c[k] * (1.0 - a);
                             }
                             c[3] = a + c[3] * (1.0 - a);
                         }

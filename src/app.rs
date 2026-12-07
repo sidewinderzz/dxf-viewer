@@ -753,11 +753,7 @@ impl App {
             .frame(egui::Frame::new().fill(PANEL_DARK).inner_margin(6))
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
-                    if let Some(logo) = &self.logo {
-                        ui.image((logo.id(), Vec2::splat(24.0)));
-                    }
-                    ui.label(RichText::new("DXF Viewer").strong().size(15.0));
-                    ui.add_space(10.0);
+                    // The window title bar already shows the icon and app name.
                     let viewer_name = match (&self.doc, &self.loading) {
                         (_, Some(l)) => l.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
                         (Some(d), None) => d.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
@@ -818,6 +814,14 @@ impl App {
                     if ui.add_enabled(!self.sel.is_empty(), egui::Button::new("Clear")).on_hover_text("Clear the measurement (Esc)").clicked() {
                         self.sel.clear();
                         self.recompute();
+                    }
+                    if let Some(path) = self.doc.as_ref().map(|d| d.path.display().to_string()) {
+                        for target in crate::send::targets() {
+                            if ui.button(format!("Send to {}", target.name)).on_hover_text(format!("Add this drawing to {}'s inbox", target.name)).clicked() {
+                                let msg = crate::search::send_message(&target, &path);
+                                self.toast(msg);
+                            }
+                        }
                     }
                     ui.separator();
                     ui.label("Units");

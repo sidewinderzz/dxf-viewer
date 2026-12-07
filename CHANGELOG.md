@@ -1,5 +1,11 @@
 # DXF Viewer changes
 
+## 0.2.1 - 2026-12-07
+- New app and file icons: a clean rounded tile with the format letters and a thin dimension line.
+- The top bar no longer repeats the logo and name already shown in the window title.
+- The Search tab remembers the location filter too, along with the view and DXF/DWG choices.
+- "Send to …": hand a drawing to another program that watches an inbox folder (configured in send-targets.json; see the README).
+
 ## 0.2.0 - 2026-12-07
 - New Search tab (Ctrl+F): finds every DXF and DWG on all your drives, including Google Drive, as you type. The index is saved, so results show instantly, and it refreshes in the background (about a million files in a few seconds).
 - Every view shows a preview of the part: Details, Tiles, Medium and Large, plus a preview pane with the file's details. DWG previews come from the image stored in the file.

@@ -8,6 +8,7 @@ mod geom;
 mod index;
 mod measure;
 mod search;
+mod send;
 mod theme;
 mod thumbs;
 mod update;
