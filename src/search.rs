@@ -547,7 +547,7 @@ impl Search {
                 ui.ctx().copy_text(path.clone());
                 self.toast = Some(("Path copied".into(), Instant::now()));
             }
-            for target in crate::send::targets() {
+            for target in crate::send::targets().into_iter().filter(|t| t.accepts(&path)) {
                 if ui.button(format!("Send to {}", target.name)).on_hover_text(format!("Adds a copy to {}'s inbox", target.name)).clicked() {
                     self.toast = Some((send_message(&target, &path), Instant::now()));
                 }
@@ -618,7 +618,7 @@ impl Search {
                         p.text(Pos2::new(cols.0, mid), Align2::LEFT_CENTER, short_date(it.mtime), FontId::proportional(13.0), Color32::from_gray(200));
                         p.text(Pos2::new(cols.2, mid), Align2::RIGHT_CENTER, human_size(it.size), FontId::proportional(13.0), Color32::from_gray(200));
                         badge(p, Pos2::new(cols.2 + 14.0, mid - 9.0), it.dwg);
-                        item_menu(&resp, i, &mut actions);
+                        item_menu(&resp, i, &it.path, &mut actions);
                     }
                 });
             }
@@ -674,7 +674,7 @@ impl Search {
                                     text(p, Pos2::new(rect.left() + 10.0, t.max.y + 8.0), it.stem(), 13.5, Color32::from_gray(238), cell_w - 20.0, 2);
                                     badge(p, Pos2::new(t.max.x - 40.0, t.min.y + 6.0), it.dwg);
                                 }
-                                item_menu(&resp, i, &mut actions);
+                                item_menu(&resp, i, &it.path, &mut actions);
                             }
                         });
                     }
@@ -698,7 +698,7 @@ enum Act {
     Send(usize),
 }
 
-fn item_menu(resp: &egui::Response, i: u32, actions: &mut Vec<(Act, u32)>) {
+fn item_menu(resp: &egui::Response, i: u32, path: &str, actions: &mut Vec<(Act, u32)>) {
     if resp.clicked() {
         actions.push((Act::Open, i));
     }
@@ -712,7 +712,7 @@ fn item_menu(resp: &egui::Response, i: u32, actions: &mut Vec<(Act, u32)>) {
         if ui.button("Copy path").clicked() {
             actions.push((Act::Copy, i));
         }
-        for (k, target) in crate::send::targets().iter().enumerate() {
+        for (k, target) in crate::send::targets().iter().enumerate().filter(|(_, t)| t.accepts(path)) {
             if ui.button(format!("Send to {}", target.name)).clicked() {
                 actions.push((Act::Send(k), i));
             }

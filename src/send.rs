@@ -12,6 +12,14 @@
 //! - Manifest: `{"format":"drawing-inbox/1","file":"<copy name>","original_name","source_path",
 //!   "sent_at":<unix secs>,"sender":"DXF Viewer","sender_version","size_bytes"}`.
 //! - The receiving app lists what arrived; it should never act on a file by itself.
+//!
+//! Batch-folder targets (`"batch"` set) match programs that take a folder per send instead:
+//! - The send is built in `<inbox>\<unix-time>-<name>.partial\` (the drawing under its own name
+//!   plus the manifest file named by `batch.manifest`), then the folder is renamed to drop
+//!   `.partial`, so it only appears complete.
+//! - The manifest is `batch.fields` plus `"document": <name>` and
+//!   `"items": [{"file": <file name>, "name": <name>, "qty": 1}]`.
+//! - `"extensions": ["dxf"]` limits which drawings a target is offered for.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -22,11 +30,31 @@ use std::time::Instant;
 pub struct Target {
     pub name: String,
     pub inbox: String,
+    /// File extensions this target takes (empty = any drawing).
+    #[serde(default)]
+    pub extensions: Vec<String>,
+    /// Send as a batch folder with this manifest instead of a flat copy + `drawing-inbox/1` JSON.
+    #[serde(default)]
+    pub batch: Option<Batch>,
+}
+
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
+pub struct Batch {
+    /// Manifest file name inside the batch folder.
+    pub manifest: String,
+    /// Fixed manifest fields (format name, version, source, ...).
+    #[serde(default)]
+    pub fields: serde_json::Map<String, serde_json::Value>,
 }
 
 impl Target {
     pub fn inbox_path(&self) -> PathBuf {
         PathBuf::from(expand(&self.inbox))
+    }
+    /// Whether this target takes `path` (by extension).
+    pub fn accepts(&self, path: &str) -> bool {
+        self.extensions.is_empty()
+            || Path::new(path).extension().is_some_and(|e| self.extensions.iter().any(|x| e.eq_ignore_ascii_case(x.trim_start_matches('.'))))
     }
     /// The app is installed if the folder that contains its inbox exists.
     fn present(&self) -> bool {
@@ -90,7 +118,49 @@ pub fn targets() -> Vec<Target> {
 
 /// Copies `path` into the target's inbox with its manifest. Returns the queued copy's path.
 pub fn send(target: &Target, path: &Path) -> Result<PathBuf, String> {
-    send_to(&target.inbox_path(), path)
+    if !target.accepts(&path.display().to_string()) {
+        return Err(format!("{} doesn't take this kind of file.", target.name));
+    }
+    match &target.batch {
+        Some(b) => send_batch(&target.inbox_path(), path, b),
+        None => send_to(&target.inbox_path(), path),
+    }
+}
+
+fn safe_name(s: &str) -> String {
+    s.chars().map(|c| if r#"<>:"/\|?*"#.contains(c) || c.is_control() { '_' } else { c }).collect()
+}
+
+fn send_batch(inbox: &Path, path: &Path, batch: &Batch) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(inbox).map_err(|e| format!("Can't create the inbox folder: {e}"))?;
+    let name = path.file_name().map(|n| safe_name(&n.to_string_lossy())).ok_or("Not a file")?;
+    let stem = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let manifest_name = safe_name(&batch.manifest);
+    if manifest_name.is_empty() || manifest_name.eq_ignore_ascii_case(&name) {
+        return Err("The send target's manifest name isn't usable.".into());
+    }
+    let now = crate::index::now_secs();
+    let mut base = format!("{now}-{}", safe_name(&stem));
+    let mut n = 2;
+    while inbox.join(&base).exists() || inbox.join(format!("{base}.partial")).exists() {
+        base = format!("{now}-{}-{n}", safe_name(&stem));
+        n += 1;
+    }
+    let tmp = inbox.join(format!("{base}.partial"));
+    let build = || -> Result<(), String> {
+        std::fs::create_dir_all(&tmp).map_err(|e| format!("Can't create the send folder: {e}"))?;
+        std::fs::copy(path, tmp.join(&name)).map_err(|e| format!("Can't copy the drawing: {e}"))?;
+        let mut m = batch.fields.clone();
+        m.entry("document").or_insert_with(|| stem.clone().into());
+        m.insert("items".into(), serde_json::json!([{ "file": name, "name": stem, "qty": 1 }]));
+        std::fs::write(tmp.join(&manifest_name), serde_json::to_vec_pretty(&m).unwrap()).map_err(|e| format!("Can't write the manifest: {e}"))?;
+        std::fs::rename(&tmp, inbox.join(&base)).map_err(|e| format!("Can't finish the send: {e}"))
+    };
+    if let Err(e) = build() {
+        let _ = std::fs::remove_dir_all(&tmp);
+        return Err(e);
+    }
+    Ok(inbox.join(&base).join(&name))
 }
 
 fn send_to(inbox: &Path, path: &Path) -> Result<PathBuf, String> {
@@ -149,6 +219,38 @@ mod tests {
         let m: serde_json::Value = serde_json::from_slice(&std::fs::read(a.with_extension("json")).unwrap()).unwrap();
         assert_eq!(m["format"], "drawing-inbox/1");
         assert_eq!(m["file"], a.file_name().unwrap().to_string_lossy().as_ref());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn batch_folder_with_manifest_and_extension_filter() {
+        let dir = std::env::temp_dir().join(format!("dxfv-batch-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("Gusset 3.dxf");
+        std::fs::write(&src, b"0\nEOF\n").unwrap();
+        let inbox = dir.join("Inbox");
+        let target: Target = serde_json::from_str(&format!(
+            r#"{{"name":"Nester","inbox":{},"extensions":["dxf"],
+                "batch":{{"manifest":"send.json","fields":{{"format":"some-send","version":1,"source":"DXF Viewer","focus":true}}}}}}"#,
+            serde_json::to_string(&inbox.display().to_string()).unwrap()
+        ))
+        .unwrap();
+        assert!(target.accepts("C:\\a\\b.DXF") && !target.accepts("C:\\a\\b.dwg"));
+        let copy = send(&target, &src).unwrap();
+        let folder = copy.parent().unwrap();
+        assert!(!folder.display().to_string().ends_with(".partial"));
+        assert_eq!(std::fs::read(&copy).unwrap(), b"0\nEOF\n");
+        let m: serde_json::Value = serde_json::from_slice(&std::fs::read(folder.join("send.json")).unwrap()).unwrap();
+        assert_eq!(m["format"], "some-send");
+        assert_eq!(m["version"], 1);
+        assert_eq!(m["focus"], true);
+        assert_eq!(m["document"], "Gusset 3");
+        assert_eq!(m["items"], serde_json::json!([{"file": "Gusset 3.dxf", "name": "Gusset 3", "qty": 1}]));
+        // nothing half-built is left behind, and a DWG is refused
+        let names: Vec<String> = std::fs::read_dir(&inbox).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        assert_eq!(names.len(), 1);
+        assert!(send(&target, &dir.join("x.dwg")).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

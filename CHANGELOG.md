@@ -1,5 +1,8 @@
 # DXF Viewer changes
 
+## 0.2.2 - 2026-12-07
+- Send to: targets can take a folder per send with their own manifest format ("batch"), and can be limited to certain file types ("extensions"), so DXF Viewer can feed programs that already have an inbox.
+
 ## 0.2.1 - 2026-12-07
 - New app and file icons: a clean rounded tile with the format letters and a thin dimension line.
 - The top bar no longer repeats the logo and name already shown in the window title.

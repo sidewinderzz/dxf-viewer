@@ -65,6 +65,15 @@ A **Send to My CAM** button then appears in the preview pane, the right-click me
 
 Both files are written under a `.part` name and then renamed, the `.json` last, so a receiving app can treat a `.json` file as the signal that a drawing is complete.
 
+Some programs take a folder per send instead. Add `"batch"` (and optionally `"extensions"` to limit which files the button appears for):
+
+```json
+[{ "name": "My Nester", "inbox": "%USERPROFILE%\\Documents\\MyNester\\Inbox", "extensions": ["dxf"],
+   "batch": { "manifest": "send.json", "fields": { "format": "my-nester-send", "version": 1, "source": "DXF Viewer" } } }]
+```
+
+Each send is built in `<inbox>\<unix-time>-<name>.partial\`, holding the drawing and the manifest, then renamed without `.partial`. The manifest is `fields` plus `"document": "<name>"` and `"items": [{ "file": "<file name>", "name": "<name>", "qty": 1 }]`.
+
 ### DWG
 
 DWG is Autodesk's closed format. When the free [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter) (or LibreDWG's `dwg2dxf`) is installed, DXF Viewer converts DWG files automatically and caches the result in `%LOCALAPPDATA%\DXFViewer\dwg-cache`.

@@ -816,7 +816,7 @@ impl App {
                         self.recompute();
                     }
                     if let Some(path) = self.doc.as_ref().map(|d| d.path.display().to_string()) {
-                        for target in crate::send::targets() {
+                        for target in crate::send::targets().into_iter().filter(|t| t.accepts(&path)) {
                             if ui.button(format!("Send to {}", target.name)).on_hover_text(format!("Add this drawing to {}'s inbox", target.name)).clicked() {
                                 let msg = crate::search::send_message(&target, &path);
                                 self.toast(msg);
