@@ -1,5 +1,12 @@
 # DXF Viewer changes
 
+## 0.2.0 - 2026-12-07
+- New Search tab (Ctrl+F): finds every DXF and DWG on all your drives, including Google Drive, as you type. The index is saved, so results show instantly, and it refreshes in the background (about a million files in a few seconds).
+- Every view shows a preview of the part: Details, Tiles, Medium and Large, plus a preview pane with the file's details. DWG previews come from the image stored in the file.
+- Click a drawing to open it with the measuring tools. Right-click for Show in folder and Copy path.
+- Filter by drive or Google Drive, DXF or DWG, sort by best match, name, date, size or folder, and add your own folders under Locations.
+- "Make default for .dxf" button: shows which app opens .dxf files now and opens Windows' picker so you can choose DXF Viewer with one click.
+
 ## 0.1.2 - 2026-11-21
 - Now open source under the MIT license, with releases published on GitHub.
 - Release builds no longer contain the build machine's folder paths.

@@ -3,6 +3,7 @@ use crate::geom::*;
 use crate::measure::{self, Geo, Measurement, Val, Viz};
 use crate::theme::*;
 use crate::update::{Updater, data_dir};
+use crate::{assoc, search::Search};
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, FontId, Key, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2,
     epaint::{Mesh, TextShape, Vertex},
@@ -171,7 +172,18 @@ struct Pick {
 
 // ------------------------------------------------------------------------------------- app
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tab {
+    Search,
+    Viewer,
+}
+
 pub struct App {
+    tab: Tab,
+    search: Search,
+    assoc: assoc::Status,
+    assoc_checked: Instant,
+    picker_open: Arc<std::sync::atomic::AtomicBool>,
     doc: Option<Doc>,
     loading: Option<Loading>,
     error: Option<(String, bool)>,
@@ -208,6 +220,9 @@ pub struct Qa {
     /// Seconds to wait before the screenshot (e.g. to let the update check finish).
     pub wait: f64,
     pub show_updates: bool,
+    /// Start in the Search tab with this query (preview pane shows the first result).
+    pub search: Option<String>,
+    pub view: Option<String>,
     frames: u32,
     requested: bool,
     started: Option<Instant>,
@@ -247,6 +262,11 @@ impl App {
         );
         let settings = Settings::load();
         let mut app = App {
+            tab: if open.is_some() { Tab::Viewer } else { Tab::Search },
+            search: Search::new(ctx, open.is_none()),
+            assoc: assoc::status(".dxf"),
+            assoc_checked: Instant::now(),
+            picker_open: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             doc: None,
             loading: None,
             error: None,
@@ -287,6 +307,32 @@ impl App {
         });
         self.loading = Some(Loading { path, rx });
         self.error = None;
+        self.tab = Tab::Viewer;
+    }
+
+    /// Registers DXF Viewer for .dxf/.dwg (for this exe) and shows Windows' "Always open with"
+    /// picker for .dxf. Windows only lets the user make the final choice.
+    fn make_default(&mut self, ctx: &egui::Context) {
+        use std::sync::atomic::Ordering;
+        if self.picker_open.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        assoc::register();
+        let sample = match &self.doc {
+            Some(d) if d.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("dxf")) => d.path.clone(),
+            _ => {
+                let p = data_dir().join("Example.dxf");
+                let _ = std::fs::create_dir_all(data_dir());
+                let _ = std::fs::write(&p, include_bytes!("../examples/sample-plate.dxf"));
+                p
+            }
+        };
+        let (flag, ctx) = (self.picker_open.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            assoc::open_with_picker(&sample);
+            flag.store(false, Ordering::Release);
+            ctx.request_repaint();
+        });
     }
 
     fn open_dialog(&mut self, ctx: &egui::Context) {
@@ -711,9 +757,46 @@ impl App {
                         ui.image((logo.id(), Vec2::splat(24.0)));
                     }
                     ui.label(RichText::new("DXF Viewer").strong().size(15.0));
-                    ui.add_space(12.0);
+                    ui.add_space(10.0);
+                    let viewer_name = match (&self.doc, &self.loading) {
+                        (_, Some(l)) => l.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+                        (Some(d), None) => d.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+                        _ => "Viewer".into(),
+                    };
+                    for (tab, label, tip) in [
+                        (Tab::Search, "Search".to_string(), "Find drawings on this computer (Ctrl+F)"),
+                        (Tab::Viewer, viewer_name, "View and measure the open drawing"),
+                    ] {
+                        let on = self.tab == tab;
+                        let mut label = label;
+                        if label.chars().count() > 28 {
+                            label = format!("{}…", label.chars().take(27).collect::<String>());
+                        }
+                        let b = egui::Button::new(RichText::new(label).size(14.0).color(if on { Color32::WHITE } else { TEXT_DIM }))
+                            .fill(if on { CANVAS } else { Color32::TRANSPARENT })
+                            .stroke(Stroke::new(1.0, if on { ACCENT.gamma_multiply(0.8) } else { Color32::TRANSPARENT }))
+                            .min_size(Vec2::new(84.0, 28.0));
+                        if ui.add(b).on_hover_text(tip).clicked() {
+                            self.tab = tab;
+                            if tab == Tab::Search {
+                                self.search.focus();
+                                self.search.refresh_if_older(ui.ctx(), 300);
+                            }
+                        }
+                    }
+                    ui.add_space(10.0);
                     if ui.button("Open…").on_hover_text("Open a DXF or DWG (Ctrl+O)").clicked() {
                         self.open_dialog(ui.ctx());
+                    }
+                    if self.tab == Tab::Search {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.button("Help").clicked() {
+                                self.show_help = !self.show_help;
+                            }
+                            self.updater.chip(ui);
+                            self.default_chip(ui);
+                        });
+                        return;
                     }
                     let mut open_recent = None;
                     ui.add_enabled_ui(!self.settings.recent.is_empty(), |ui| {
@@ -757,9 +840,27 @@ impl App {
                             self.show_help = !self.show_help;
                         }
                         self.updater.chip(ui);
+                        self.default_chip(ui);
                     });
                 });
             });
+    }
+
+    /// "Make default" button while .dxf files open with another app.
+    fn default_chip(&mut self, ui: &mut egui::Ui) {
+        if self.assoc.ours {
+            return;
+        }
+        let busy = self.picker_open.load(std::sync::atomic::Ordering::Acquire);
+        let tip = if self.assoc.current.is_empty() {
+            "No app is set to open .dxf files. Click, choose DXF Viewer, then Always.".to_string()
+        } else {
+            format!(".dxf files currently open with {}. Click, choose DXF Viewer, then Always.", self.assoc.current)
+        };
+        let b = egui::Button::new(RichText::new("Make default for .dxf").color(WARN)).stroke(Stroke::new(1.0, WARN.gamma_multiply(0.6)));
+        if ui.add_enabled(!busy, b).on_hover_text(tip).clicked() {
+            self.make_default(ui.ctx());
+        }
     }
 
     fn status_bar(&mut self, ui: &mut egui::Ui) {
@@ -1134,7 +1235,7 @@ impl App {
                 ui.label("• Click a value in the panel to copy it. A third click starts a new measurement.");
                 ui.add_space(6.0);
                 ui.label(RichText::new("Navigation").strong());
-                ui.label("Wheel: zoom at cursor · Drag (any button): pan · F / double-click empty space: fit · Esc: clear · Ctrl+O: open · Ctrl+C: copy main value");
+                ui.label("Wheel: zoom at cursor · Drag (any button): pan · F / double-click empty space: fit · Esc: clear · Ctrl+O: open · Ctrl+F: search this computer · Ctrl+C: copy main value");
                 ui.add_space(6.0);
                 ui.label(RichText::new("DWG").strong());
                 ui.label(match crate::dwg::converter_name() {
@@ -1142,10 +1243,25 @@ impl App {
                     None => "No DWG converter installed. DWG files need the free ODA File Converter.".into(),
                 });
                 ui.add_space(6.0);
+                ui.label(RichText::new("Default app").strong());
+                ui.label(if self.assoc.ours {
+                    "DXF Viewer opens .dxf files when you double-click them.".to_string()
+                } else if self.assoc.current.is_empty() {
+                    "No app is set to open .dxf files yet.".to_string()
+                } else {
+                    format!(".dxf files currently open with {}.", self.assoc.current)
+                });
                 ui.horizontal(|ui| {
-                    if ui.button("Make default for .dxf / .dwg…").on_hover_text("Opens Windows Default Apps for DXF Viewer").clicked() {
-                        let _ = std::process::Command::new("explorer").arg("ms-settings:defaultapps?registeredAppUser=DXF%20Viewer").spawn();
+                    if ui.button("Make default for .dxf…").on_hover_text("Choose DXF Viewer, then Always").clicked() {
+                        self.make_default(ctx);
                     }
+                    if ui.button("Windows Default Apps…").on_hover_text("Set .dxf and .dwg in Windows Settings").clicked() {
+                        assoc::register();
+                        assoc::open_default_apps();
+                    }
+                });
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
                     if ui.button("Updates…").clicked() {
                         self.updater.show = true;
                     }
@@ -1157,7 +1273,16 @@ impl App {
     }
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
-        if ctx.memory(|m| m.focused().is_some()) {
+        if ctx.input(|i| i.modifiers.command && i.key_pressed(Key::F)) {
+            self.tab = Tab::Search;
+            self.search.focus();
+            self.search.refresh_if_older(ctx, 300);
+            return;
+        }
+        if ctx.memory(|m| m.focused().is_some()) || self.tab == Tab::Search {
+            if ctx.input(|i| i.modifiers.command && i.key_pressed(Key::O)) {
+                self.open_dialog(ctx);
+            }
             return;
         }
         let (open, fit, esc, copy, text) = ctx.input(|i| {
@@ -1415,6 +1540,16 @@ impl eframe::App for App {
             if qa.show_updates {
                 self.updater.show = true;
             }
+            if let Some(q) = qa.search.take() {
+                self.tab = Tab::Search;
+                self.search.set_query(&q);
+                if let Some(v) = qa.view.take().and_then(|v| crate::search::ViewMode::parse(&v)) {
+                    self.search.set_view(v);
+                }
+            }
+            if self.tab == Tab::Search {
+                self.search.qa_preview_first();
+            }
             if self.doc.is_none() && self.loading.is_none() {
                 qa.frames += 1; // no canvas frames without a drawing
             }
@@ -1443,10 +1578,24 @@ impl eframe::App for App {
             self.title = title;
         }
 
+        if self.assoc_checked.elapsed() > Duration::from_secs(2) {
+            self.assoc = assoc::status(".dxf");
+            self.assoc_checked = Instant::now();
+        }
+        if !self.assoc.ours {
+            ctx.request_repaint_after(Duration::from_secs(2));
+        }
+
         self.top_bar(ui);
-        self.status_bar(ui);
-        self.side_panel(ui);
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(CANVAS)).show(ui, |ui| self.canvas(ui));
+        if self.tab == Tab::Search {
+            if let Some(p) = self.search.ui(ui) {
+                self.open(p, &ctx);
+            }
+        } else {
+            self.status_bar(ui);
+            self.side_panel(ui);
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(CANVAS)).show(ui, |ui| self.canvas(ui));
+        }
         self.dialogs(&ctx);
         if let Some(installer) = self.updater.window(&ctx) {
             self.install_update(&ctx, installer);

@@ -12,7 +12,19 @@ Windows may show a SmartScreen warning because the installer isn't code-signed. 
 
 ## Using it
 
-- **Open**: double-click a `.dxf` in Explorer, drag a file onto the window, or press Ctrl+O.
+### Search
+
+The **Search** tab (Ctrl+F) finds every DXF and DWG on your computer as you type, like Everything but only for drawings, and shows a preview of each part.
+
+- It searches all fixed drives, including **Google Drive for desktop** (its G: drive). Turn drives on or off, or add folders, under **Locations…** at the bottom right.
+- Words match the file name or any folder in the path, so `trailer bracket` finds `...\Trailer\bracket 4x.dxf`.
+- Views: **Details**, **Tiles**, **Medium** and **Large**, all with previews, plus a preview pane with the date, size and folder. DWG previews use the image stored inside the DWG.
+- Click a drawing to open it with the measuring tools. Right-click for **Show in folder** and **Copy path**.
+- The index is saved, so results appear instantly. It refreshes in the background (about a million files in a few seconds), or click **Rescan**. Previews are cached in `%LOCALAPPDATA%\DXFViewer\thumbs`.
+
+### Viewing and measuring
+
+- **Open**: double-click a `.dxf` in Explorer, click a search result, drag a file onto the window, or press Ctrl+O.
 - **Navigate**: use the wheel to zoom at the cursor, drag with any mouse button to pan, and press **F** (or double-click empty space) to fit.
 - **Measure**: hover to highlight. Near endpoints, midpoints and centers a snap marker appears. Click one or two items:
 
@@ -41,7 +53,7 @@ DWG is Autodesk's closed format. When the free [ODA File Converter](https://www.
 
 ### Making it the default for .dxf
 
-If another program already owns `.dxf`, Windows keeps that choice. Use the installer's finish-page checkbox or **Help → Make default** to pick DXF Viewer in Windows Default Apps.
+While another program opens `.dxf` files, the top bar shows **Make default for .dxf**. Click it, choose **DXF Viewer**, then **Always**. (Windows only lets you make this choice yourself, not apps.) **Help → Windows Default Apps…** does the same for `.dwg`.
 
 ## Updates
 

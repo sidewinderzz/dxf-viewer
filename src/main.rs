@@ -1,11 +1,15 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod app;
+mod assoc;
 mod dwg;
 mod dxf;
 mod geom;
+mod index;
 mod measure;
+mod search;
 mod theme;
+mod thumbs;
 mod update;
 
 use std::path::PathBuf;
@@ -17,8 +21,21 @@ fn main() -> eframe::Result<()> {
         let code = check(args.get(i + 1).map(PathBuf::from));
         std::process::exit(code);
     }
+    // `--scan [root...]`: time a full index scan (defaults to the drives the app would scan).
+    if let Some(i) = args.iter().position(|a| a == "--scan") {
+        attach_console();
+        let mut roots: Vec<String> = args[i + 1..].iter().filter(|a| !a.starts_with("--")).cloned().collect();
+        if roots.is_empty() {
+            roots = index::detect_drives().into_iter().filter(|r| r.enabled).map(|r| r.path).collect();
+        }
+        for r in &roots {
+            let (found, folders, files, ms) = index::scan_blocking(vec![r.clone()]);
+            println!("{r}: {} CAD files among {files} files in {folders} folders, {ms} ms", found.len());
+        }
+        std::process::exit(0);
+    }
     // First positional argument (not a flag, and not the value of a flag) is the file to open.
-    let valued = ["--qa-shot", "--qa-pick", "--qa-hover", "--qa-zoom", "--qa-wait"];
+    let valued = ["--qa-shot", "--qa-pick", "--qa-hover", "--qa-zoom", "--qa-wait", "--qa-search", "--qa-view"];
     let mut open = args
         .iter()
         .enumerate()
@@ -39,6 +56,8 @@ fn main() -> eframe::Result<()> {
         let mut qa = app::Qa::new(PathBuf::from(out), picks, flag("--qa-hover").and_then(|h| point(h)), zoom);
         qa.wait = flag("--qa-wait").and_then(|w| w.parse().ok()).unwrap_or(0.0);
         qa.show_updates = args.iter().any(|a| a == "--qa-updates");
+        qa.search = flag("--qa-search").cloned();
+        qa.view = flag("--qa-view").cloned();
         qa
     });
     let rgba = include_bytes!(concat!(env!("OUT_DIR"), "/icon64.rgba")).to_vec();
@@ -60,14 +79,7 @@ fn main() -> eframe::Result<()> {
 }
 
 fn check(path: Option<PathBuf>) -> i32 {
-    #[cfg(windows)]
-    unsafe {
-        // GUI-subsystem exe: attach to the parent console so the summary is visible.
-        unsafe extern "system" {
-            fn AttachConsole(pid: u32) -> i32;
-        }
-        AttachConsole(u32::MAX);
-    }
+    attach_console();
     let Some(path) = path else {
         eprintln!("usage: DXFView --check <file.dxf|file.dwg>");
         return 2;
@@ -111,5 +123,16 @@ fn check(path: Option<PathBuf>) -> i32 {
             eprintln!("{}: {e}", path.display());
             1
         }
+    }
+}
+
+/// GUI-subsystem exe: attach to the parent console so command-line output is visible.
+fn attach_console() {
+    #[cfg(windows)]
+    unsafe {
+        unsafe extern "system" {
+            fn AttachConsole(pid: u32) -> i32;
+        }
+        AttachConsole(u32::MAX);
     }
 }
