@@ -12,10 +12,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 
 /// Bump when the look of previews changes so old cached PNGs are redrawn.
-const STYLE: u32 = 1;
+const STYLE: u32 = 2;
 pub const SMALL: u32 = 96;
 pub const LARGE: u32 = 320;
-const BG: [f32; 3] = [0x16 as f32 / 255.0, 0x1A as f32 / 255.0, 0x1F as f32 / 255.0];
+const BG: [f32; 3] = [0x07 as f32 / 255.0, 0x09 as f32 / 255.0, 0x0D as f32 / 255.0];
 /// Files bigger than this are not previewed (parsing would take too long for a thumbnail).
 const MAX_BYTES: u64 = 150 * 1024 * 1024;
 

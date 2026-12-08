@@ -248,13 +248,7 @@ const LOGO_RGBA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/icon64.rgba")
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, open: Option<PathBuf>) -> Self {
         let ctx = &cc.egui_ctx;
-        let mut v = egui::Visuals::dark();
-        v.panel_fill = PANEL;
-        v.window_fill = PANEL;
-        v.extreme_bg_color = PANEL_DARK;
-        v.selection.bg_fill = ACCENT.gamma_multiply(0.6);
-        v.hyperlink_color = ACCENT;
-        ctx.set_visuals(v);
+        crate::theme::install(ctx);
         let logo = ctx.load_texture(
             "logo",
             egui::ColorImage::from_rgba_unmultiplied([64, 64], LOGO_RGBA),
@@ -770,11 +764,16 @@ impl App {
                         if label.chars().count() > 28 {
                             label = format!("{}…", label.chars().take(27).collect::<String>());
                         }
-                        let b = egui::Button::new(RichText::new(label).size(14.0).color(if on { Color32::WHITE } else { TEXT_DIM }))
-                            .fill(if on { CANVAS } else { Color32::TRANSPARENT })
-                            .stroke(Stroke::new(1.0, if on { ACCENT.gamma_multiply(0.8) } else { Color32::TRANSPARENT }))
-                            .min_size(Vec2::new(84.0, 28.0));
-                        if ui.add(b).on_hover_text(tip).clicked() {
+                        let b = egui::Button::new(RichText::new(label).size(14.5).family(semibold()).color(if on { TEXT } else { TEXT_DIM }))
+                            .fill(Color32::TRANSPARENT)
+                            .stroke(Stroke::NONE)
+                            .min_size(Vec2::new(64.0, 30.0));
+                        let resp = ui.add(b);
+                        if on {
+                            let r = resp.rect;
+                            ui.painter().hline(r.x_range().shrink(10.0), r.bottom() + 1.0, Stroke::new(2.0, ACCENT));
+                        }
+                        if resp.on_hover_text(tip).clicked() {
                             self.tab = tab;
                             if tab == Tab::Search {
                                 self.search.focus();
@@ -887,7 +886,7 @@ impl App {
 
     fn status_bar(&mut self, ui: &mut egui::Ui) {
         egui::Panel::bottom("status")
-            .exact_size(26.0)
+            .exact_size(30.0)
             .frame(egui::Frame::new().fill(PANEL_DARK).inner_margin(4))
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
@@ -979,7 +978,7 @@ impl App {
                 for row in &m.rows {
                     let value = self.fmt_val(&row.val);
                     if row.primary {
-                        ui.label(RichText::new(&row.label).color(Color32::from_gray(225)));
+                        ui.label(RichText::new(&row.label).color(TEXT));
                         let r = ui.add(egui::Label::new(RichText::new(&value).size(17.0).strong().color(ACCENT)).sense(Sense::click()));
                         if r.on_hover_text("Click to copy").on_hover_cursor(CursorIcon::Copy).clicked() {
                             copy = Some(value);
@@ -1127,7 +1126,7 @@ impl App {
                     let r = Rect::from_center_size(rect.center() - Vec2::Y * 70.0, Vec2::splat(96.0));
                     painter.image(logo.id(), r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
                 }
-                painter.text(rect.center(), Align2::CENTER_CENTER, "Open a DXF or DWG drawing", FontId::proportional(20.0), Color32::from_gray(220));
+                painter.text(rect.center(), Align2::CENTER_CENTER, "Open a DXF or DWG drawing", FontId::new(20.0, semibold()), TEXT);
                 painter.text(
                     rect.center() + Vec2::Y * 26.0,
                     Align2::CENTER_CENTER,

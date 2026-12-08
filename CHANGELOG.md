@@ -1,5 +1,8 @@
 # DXF Viewer changes
 
+## 0.2.5 - 2026-12-08
+- New look: near-black navy surfaces with a brighter blue accent, the Inter typeface, softer corners and hairline borders, minimal tabs with an accent underline, and outline chips. Part previews are redrawn on the darker background.
+
 ## 0.2.4 - 2026-12-08
 - Search results no longer carry a DXF label on every drawing; only DWG files are marked.
 

@@ -115,4 +115,4 @@ Other useful commands:
 
 ## License
 
-[MIT](LICENSE). Free to use, modify and share.
+[MIT](LICENSE). Free to use, modify and share. The bundled Inter font is under the [SIL Open Font License](assets/fonts/OFL.txt).

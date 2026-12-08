@@ -69,6 +69,7 @@ try {
     New-Item -ItemType Directory -Path $stage -Force | Out-Null
     Copy-Item -LiteralPath $exe -Destination $stage
     foreach ($f in 'README.md', 'CHANGELOG.md', 'LICENSE') { Copy-Item -LiteralPath (Join-Path $repo $f) -Destination $stage }
+    Copy-Item -LiteralPath (Join-Path $repo 'assets\fonts\OFL.txt') -Destination (Join-Path $stage 'Inter-font-OFL.txt')
     $hashes = Get-ChildItem -LiteralPath $stage -File | Sort-Object Name | ForEach-Object {
         "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
     }
