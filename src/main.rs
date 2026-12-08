@@ -4,6 +4,7 @@ mod app;
 mod assoc;
 mod dwg;
 mod dxf;
+mod fileops;
 mod geom;
 mod index;
 mod measure;

@@ -1,5 +1,10 @@
 # DXF Viewer changes
 
+## 0.2.3 - 2026-12-08
+- Search: click a drawing to select it and keep it in the preview pane; double-click (or Enter) opens it with the measuring tools. Up/Down (and Left/Right in the grid views) move the selection, Esc clears it.
+- Big "Open and measure" button under the preview.
+- File actions everywhere: Show in folder, Open with… (another program), Copy path, Copy file name, Copy folder path, Copy file (paste it into a folder, email or chat), and Send to. In Search they're on right-click and the preview pane's More…; in the Viewer they're in the new File menu and on right-click of the file name. Ctrl+Shift+C copies the open file's path.
+
 ## 0.2.2 - 2026-12-07
 - Send to: targets can take a folder per send with their own manifest format ("batch"), and can be limited to certain file types ("extensions"), so DXF Viewer can feed programs that already have an inbox.
 

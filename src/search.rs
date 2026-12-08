@@ -3,6 +3,7 @@
 
 use crate::index::{self, Entry, Root, Scan};
 use crate::theme::*;
+use crate::fileops::FileAct;
 use crate::thumbs::{self, Thumb, Thumbs};
 use crate::update::data_dir;
 use eframe::egui::{
@@ -134,7 +135,11 @@ pub struct Search {
     files: u64,
     thumbs: Thumbs,
     hovered: Option<u32>,
-    shown: Option<u32>,
+    /// Clicked drawing (by path, so it survives rescans); shown in the preview pane.
+    selected: Option<String>,
+    /// Last frame's scroll offset and visible height of the results, for keyboard scrolling.
+    last_scroll: f32,
+    last_view_h: f32,
     focus: bool,
     scroll_top: bool,
     toast: Option<(String, Instant)>,
@@ -168,7 +173,9 @@ impl Search {
             files: saved.files,
             thumbs: Thumbs::new(ctx),
             hovered: None,
-            shown: None,
+            selected: None,
+            last_scroll: 0.0,
+            last_view_h: 0.0,
             focus: true,
             scroll_top: false,
             toast: None,
@@ -197,7 +204,7 @@ impl Search {
 
     /// QA screenshots: show the top result in the preview pane.
     pub fn qa_preview_first(&mut self) {
-        self.shown = self.results.first().copied();
+        self.selected = self.results.first().map(|&i| self.items[i as usize].path.clone());
     }
 
     /// Starts a background rescan unless one is running.
@@ -307,6 +314,12 @@ impl Search {
             hits.reverse();
         }
         self.results = hits.into_iter().map(|h| h.0).collect();
+        // Keep the selection only while it is still in the results.
+        if let Some(s) = &self.selected
+            && !self.results.iter().any(|&i| &self.items[i as usize].path == s)
+        {
+            self.selected = None;
+        }
     }
 
     /// Draws the tab. Returns a file to open in the viewer.
@@ -362,8 +375,9 @@ impl Search {
                     self.dirty = true;
                 }
                 if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-                    if let Some(&i) = self.results.first() {
-                        *open = Some(PathBuf::from(&self.items[i as usize].path));
+                    let first = self.results.first().map(|&i| self.items[i as usize].path.clone());
+                    if let Some(p) = self.selected.clone().or(first) {
+                        *open = Some(PathBuf::from(p));
                     }
                 }
                 if !self.query.is_empty() && ui.button("Clear").clicked() {
@@ -506,20 +520,42 @@ impl Search {
     }
 
     fn preview_pane(&mut self, ui: &mut egui::Ui, open: &mut Option<PathBuf>) {
-        let idx = self.hovered.or(self.shown).filter(|i| (*i as usize) < self.items.len());
+        // The clicked drawing stays here; with nothing clicked, the one under the pointer shows.
+        let selected = self.selected.as_ref().and_then(|s| self.items.iter().position(|it| &it.path == s)).map(|i| i as u32);
+        let idx = selected.or(self.hovered).filter(|i| (*i as usize) < self.items.len());
         let Some(i) = idx else {
             ui.add_space(20.0);
             ui.label(RichText::new("Preview").strong().color(ACCENT));
             ui.add_space(6.0);
-            ui.label(RichText::new("Point at a drawing to see it here. Click it to open it with the measuring tools.").color(TEXT_DIM));
+            ui.label(
+                RichText::new(
+                    "Click a drawing to show it here. Double-click it (or press Enter) to open it with the measuring tools. \
+                     Right-click for Show in folder, Open with, Copy path and more. Up and Down arrows move through the list.",
+                )
+                .color(TEXT_DIM),
+            );
             return;
         };
-        self.shown = Some(i);
         let it = &self.items[i as usize];
         let w = ui.available_width();
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(w), Sense::hover());
         thumb_at(ui.painter(), &mut self.thumbs, it, rect, true);
-        ui.add_space(8.0);
+        if selected.is_none() {
+            ui.painter().text(rect.left_top() + Vec2::new(8.0, 8.0), Align2::LEFT_TOP, "Hover preview · click to keep", FontId::proportional(11.0), TEXT_DIM);
+        }
+        ui.add_space(10.0);
+        let big = egui::Button::new(RichText::new("Open and measure").size(17.0).strong().color(Color32::WHITE))
+            .fill(ACCENT.gamma_multiply(0.85))
+            .stroke(Stroke::new(1.0, ACCENT))
+            .corner_radius(8.0);
+        if ui
+            .add_sized([w, 44.0], big)
+            .on_hover_text("Opens this drawing in the Viewer tab with the measuring tools (double-click or Enter does the same)")
+            .clicked()
+        {
+            *open = Some(PathBuf::from(&it.path));
+        }
+        ui.add_space(10.0);
         ui.label(RichText::new(it.name()).strong().size(15.0));
         ui.label(RichText::new(it.folder()).color(TEXT_DIM));
         ui.add_space(6.0);
@@ -537,15 +573,19 @@ impl Search {
         ui.add_space(10.0);
         let path = it.path.clone();
         ui.horizontal_wrapped(|ui| {
-            if ui.button(RichText::new("Open and measure").strong()).clicked() {
-                *open = Some(PathBuf::from(&path));
-            }
             if ui.button("Show in folder").clicked() {
                 show_in_folder(&path);
             }
             if ui.button("Copy path").clicked() {
                 ui.ctx().copy_text(path.clone());
                 self.toast = Some(("Path copied".into(), Instant::now()));
+            }
+            let mut more = None;
+            ui.menu_button("More…", |ui| more = crate::fileops::menu(ui, &path, false)).response.on_hover_text("Open with, copy name / folder / file, send to…");
+            if let Some(a) = more
+                && let Some(m) = crate::fileops::run(ui.ctx(), a, &path)
+            {
+                self.toast = Some((m, Instant::now()));
             }
             for target in crate::send::targets().into_iter().filter(|t| t.accepts(&path)) {
                 if ui.button(format!("Send to {}", target.name)).on_hover_text(format!("Adds a copy to {}'s inbox", target.name)).clicked() {
@@ -571,41 +611,89 @@ impl Search {
             ui.centered_and_justified(|ui| ui.label(RichText::new(msg).size(16.0).color(TEXT_DIM)));
             return;
         }
-        let mut scroll = egui::ScrollArea::vertical().id_salt(("results", self.prefs.view as u8)).auto_shrink([false; 2]);
-        if self.scroll_top {
-            scroll = scroll.vertical_scroll_offset(0.0);
-            self.scroll_top = false;
-        }
-        let Search { items, results, thumbs, prefs, hovered, toast, .. } = self;
-        let n = results.len();
-        let mut act = |action: Act, i: u32, ui: &egui::Ui| match action {
-            Act::Open => *open = Some(PathBuf::from(&items[i as usize].path)),
-            Act::Folder => show_in_folder(&items[i as usize].path),
-            Act::Copy => {
-                ui.ctx().copy_text(items[i as usize].path.clone());
-                *toast = Some(("Path copied".into(), Instant::now()));
-            }
-            Act::Send(k) => {
-                if let Some(target) = crate::send::targets().get(k) {
-                    *toast = Some((send_message(target, &items[i as usize].path), Instant::now()));
-                }
+
+        // Layout first, so keyboard moves know the row height and columns.
+        let n = self.results.len();
+        let gap = 8.0;
+        let (cols, cell_w, cell_h, stride) = match self.prefs.view {
+            ViewMode::Details => (1, 0.0, 56.0, 58.0),
+            mode => {
+                let (cw, ch) = match mode {
+                    ViewMode::Tiles => (330.0, 108.0),
+                    ViewMode::Medium => (176.0, 222.0),
+                    _ => (268.0, 316.0),
+                };
+                let avail = ui.available_width() - 12.0;
+                let cols = ((avail + gap) / (cw + gap)).floor().max(1.0) as usize;
+                let cw = ((avail + gap) / cols as f32 - gap).max(cw * 0.8);
+                (cols, cw, ch, ch + gap)
             }
         };
-        let mut actions: Vec<(Act, u32)> = vec![];
-        match prefs.view {
+
+        // Keyboard: arrows move the selection, Enter opens it, Esc clears it.
+        let typing = ui.ctx().memory(|m| m.focused().is_some());
+        let pos = self.selected.as_ref().and_then(|s| self.results.iter().position(|&i| &self.items[i as usize].path == s));
+        let (down, up, left, right, enter, esc) = ui.input(|i| {
+            (
+                i.key_pressed(Key::ArrowDown),
+                i.key_pressed(Key::ArrowUp),
+                !typing && i.key_pressed(Key::ArrowLeft),
+                !typing && i.key_pressed(Key::ArrowRight),
+                !typing && i.key_pressed(Key::Enter),
+                !typing && i.key_pressed(Key::Escape),
+            )
+        });
+        let moved = match pos {
+            None if down || right => Some(0),
+            Some(p) if down => Some((p + cols).min(n - 1)),
+            Some(p) if up => Some(p.saturating_sub(cols)),
+            Some(p) if right => Some((p + 1).min(n - 1)),
+            Some(p) if left => Some(p.saturating_sub(1)),
+            _ => None,
+        };
+        let mut scroll = egui::ScrollArea::vertical().id_salt(("results", self.prefs.view as u8)).auto_shrink([false; 2]);
+        if let Some(p) = moved {
+            self.selected = Some(self.items[self.results[p] as usize].path.clone());
+            let top = (p / cols) as f32 * stride;
+            if top < self.last_scroll {
+                scroll = scroll.vertical_scroll_offset(top);
+            } else if top + stride > self.last_scroll + self.last_view_h {
+                scroll = scroll.vertical_scroll_offset(top + stride - self.last_view_h);
+            }
+        } else if self.scroll_top {
+            scroll = scroll.vertical_scroll_offset(0.0);
+        }
+        self.scroll_top = false;
+        if enter && let Some(s) = &self.selected {
+            *open = Some(PathBuf::from(s));
+        }
+        if esc {
+            self.selected = None;
+        }
+
+        let sel_path = self.selected.clone();
+        let Search { items, results, thumbs, prefs, hovered, .. } = self;
+        let mut actions: Vec<(FileAct, u32)> = vec![];
+        let mut pick: Option<u32> = None;
+        let out = match prefs.view {
             ViewMode::Details => {
                 header(ui, prefs);
-                let row_h = 56.0;
-                ui.spacing_mut().item_spacing.y = 2.0;
-                scroll.show_rows(ui, row_h, n, |ui, range| {
+                ui.spacing_mut().item_spacing.y = stride - cell_h;
+                scroll.show_rows(ui, cell_h, n, |ui, range| {
                     for r in range {
                         let i = results[r];
                         let it = &items[i as usize];
                         let w = ui.available_width();
-                        let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, row_h), Sense::click());
+                        let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, cell_h), Sense::click());
                         let p = ui.painter();
-                        if resp.hovered() {
+                        let is_sel = sel_path.as_deref() == Some(it.path.as_str());
+                        if is_sel {
+                            p.rect_filled(rect, 6.0, ACCENT.gamma_multiply(0.22));
+                            p.rect_stroke(rect, 6.0, Stroke::new(1.0, ACCENT), egui::StrokeKind::Inside);
+                        } else if resp.hovered() {
                             p.rect_filled(rect, 6.0, Color32::from_white_alpha(14));
+                        }
+                        if resp.hovered() {
                             *hovered = Some(i);
                         }
                         let t = Rect::from_min_size(rect.min + Vec2::new(6.0, 4.0), Vec2::splat(48.0));
@@ -618,20 +706,11 @@ impl Search {
                         p.text(Pos2::new(cols.0, mid), Align2::LEFT_CENTER, short_date(it.mtime), FontId::proportional(13.0), Color32::from_gray(200));
                         p.text(Pos2::new(cols.2, mid), Align2::RIGHT_CENTER, human_size(it.size), FontId::proportional(13.0), Color32::from_gray(200));
                         badge(p, Pos2::new(cols.2 + 14.0, mid - 9.0), it.dwg);
-                        item_menu(&resp, i, &it.path, &mut actions);
+                        item_menu(&resp, i, &it.path, &mut actions, &mut pick);
                     }
-                });
+                })
             }
             mode => {
-                let (cell_w, cell_h) = match mode {
-                    ViewMode::Tiles => (330.0, 108.0),
-                    ViewMode::Medium => (176.0, 222.0),
-                    _ => (268.0, 316.0),
-                };
-                let gap = 8.0;
-                let avail = ui.available_width() - 12.0;
-                let cols = ((avail + gap) / (cell_w + gap)).floor().max(1.0) as usize;
-                let cell_w = ((avail + gap) / cols as f32 - gap).max(cell_w * 0.8);
                 let rows = n.div_ceil(cols);
                 ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
                 scroll.show_rows(ui, cell_h, rows, |ui, range| {
@@ -647,9 +726,21 @@ impl Search {
                                 let (rect, resp) = ui.allocate_exact_size(Vec2::new(cell_w, cell_h), Sense::click());
                                 let p = ui.painter();
                                 let hov = resp.hovered();
-                                p.rect_filled(rect, 8.0, if hov { Color32::from_rgb(0x2A, 0x31, 0x3A) } else { PANEL_DARK });
+                                let is_sel = sel_path.as_deref() == Some(it.path.as_str());
+                                let fill = if is_sel {
+                                    Color32::from_rgb(0x1E, 0x3A, 0x52)
+                                } else if hov {
+                                    Color32::from_rgb(0x2A, 0x31, 0x3A)
+                                } else {
+                                    PANEL_DARK
+                                };
+                                p.rect_filled(rect, 8.0, fill);
+                                if is_sel {
+                                    p.rect_stroke(rect, 8.0, Stroke::new(2.0, ACCENT), egui::StrokeKind::Inside);
+                                } else if hov {
+                                    p.rect_stroke(rect, 8.0, Stroke::new(1.0, ACCENT.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+                                }
                                 if hov {
-                                    p.rect_stroke(rect, 8.0, Stroke::new(1.0, ACCENT.gamma_multiply(0.7)), egui::StrokeKind::Inside);
                                     *hovered = Some(i);
                                 }
                                 if mode == ViewMode::Tiles {
@@ -674,52 +765,46 @@ impl Search {
                                     text(p, Pos2::new(rect.left() + 10.0, t.max.y + 8.0), it.stem(), 13.5, Color32::from_gray(238), cell_w - 20.0, 2);
                                     badge(p, Pos2::new(t.max.x - 40.0, t.min.y + 6.0), it.dwg);
                                 }
-                                item_menu(&resp, i, &it.path, &mut actions);
+                                item_menu(&resp, i, &it.path, &mut actions, &mut pick);
                             }
                         });
                     }
-                });
+                })
             }
+        };
+        self.last_scroll = out.state.offset.y;
+        self.last_view_h = out.inner_rect.height();
+        if let Some(i) = pick {
+            self.selected = Some(self.items[i as usize].path.clone());
         }
         for (a, i) in actions {
-            act(a, i, ui);
+            let path = self.items[i as usize].path.clone();
+            if a == FileAct::Open {
+                *open = Some(PathBuf::from(path));
+            } else if let Some(m) = crate::fileops::run(ui.ctx(), a, &path) {
+                self.toast = Some((m, Instant::now()));
+            }
         }
-        if *hovered != prev_hover {
+        if self.hovered != prev_hover {
             ui.ctx().request_repaint();
         }
     }
 }
 
-#[derive(Clone, Copy)]
-enum Act {
-    Open,
-    Folder,
-    Copy,
-    Send(usize),
-}
-
-fn item_menu(resp: &egui::Response, i: u32, path: &str, actions: &mut Vec<(Act, u32)>) {
-    if resp.clicked() {
-        actions.push((Act::Open, i));
+/// Click selects (preview pane), double-click opens, right-click selects and shows the file menu.
+fn item_menu(resp: &egui::Response, i: u32, path: &str, actions: &mut Vec<(FileAct, u32)>, pick: &mut Option<u32>) {
+    if resp.clicked() || resp.secondary_clicked() {
+        *pick = Some(i);
+    }
+    if resp.double_clicked() {
+        actions.push((FileAct::Open, i));
     }
     resp.context_menu(|ui| {
-        if ui.button("Open and measure").clicked() {
-            actions.push((Act::Open, i));
-        }
-        if ui.button("Show in folder").clicked() {
-            actions.push((Act::Folder, i));
-        }
-        if ui.button("Copy path").clicked() {
-            actions.push((Act::Copy, i));
-        }
-        for (k, target) in crate::send::targets().iter().enumerate().filter(|(_, t)| t.accepts(path)) {
-            if ui.button(format!("Send to {}", target.name)).clicked() {
-                actions.push((Act::Send(k), i));
-            }
+        if let Some(a) = crate::fileops::menu(ui, path, true) {
+            actions.push((a, i));
         }
     });
 }
-
 /// Column x positions for the Details view: (date column start, size column start, size column end).
 fn detail_cols(rect: Rect) -> (f32, f32, f32) {
     let end = rect.right() - 64.0;

@@ -19,7 +19,8 @@ The **Search** tab (Ctrl+F) finds every DXF and DWG on your computer as you type
 - It searches all fixed drives, including **Google Drive for desktop** (its G: drive). Turn drives on or off, or add folders, under **Locations…** at the bottom right.
 - Words match the file name or any folder in the path, so `trailer bracket` finds `...\Trailer\bracket 4x.dxf`.
 - Views: **Details**, **Tiles**, **Medium** and **Large**, all with previews, plus a preview pane with the date, size and folder. DWG previews use the image stored inside the DWG.
-- Click a drawing to open it with the measuring tools. Right-click for **Show in folder** and **Copy path**.
+- Click a drawing to select it and show it in the preview pane; double-click it (or press Enter, or use the big **Open and measure** button) to open it with the measuring tools. Arrow keys move the selection.
+- Right-click a drawing (or use **More…** in the preview pane) for **Show in folder**, **Open with…**, **Copy path**, **Copy file name**, **Copy folder path** and **Copy file**. The Viewer has the same actions in its **File** menu, and Ctrl+Shift+C copies the open file's path.
 - The index is saved, so results appear instantly. It refreshes in the background (about a million files in a few seconds), or click **Rescan**. Previews are cached in `%LOCALAPPDATA%\DXFViewer\thumbs`.
 
 ### Viewing and measuring

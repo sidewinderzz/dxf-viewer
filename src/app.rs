@@ -296,6 +296,8 @@ impl App {
     }
 
     fn open(&mut self, path: PathBuf, ctx: &egui::Context) {
+        // Full path, so Show in folder / Copy path work for files opened from a relative path.
+        let path = std::path::absolute(&path).unwrap_or(path);
         let (tx, rx) = mpsc::channel();
         let p = path.clone();
         let ctx2 = ctx.clone();
@@ -794,6 +796,22 @@ impl App {
                         });
                         return;
                     }
+                    let doc_path = self.doc.as_ref().map(|d| d.path.display().to_string());
+                    let mut file_act = None;
+                    ui.add_enabled_ui(doc_path.is_some(), |ui| {
+                        ui.menu_button("File", |ui| {
+                            if let Some(p) = &doc_path {
+                                file_act = crate::fileops::menu(ui, p, false);
+                            }
+                        })
+                        .response
+                        .on_hover_text("Show in folder, open with another program, copy the path, name or file (Ctrl+Shift+C copies the path)");
+                    });
+                    if let (Some(a), Some(p)) = (file_act, &doc_path)
+                        && let Some(m) = crate::fileops::run(ui.ctx(), a, p)
+                    {
+                        self.toast(m);
+                    }
                     let mut open_recent = None;
                     ui.add_enabled_ui(!self.settings.recent.is_empty(), |ui| {
                         ui.menu_button("Recent", |ui| {
@@ -993,7 +1011,19 @@ impl App {
             return;
         };
         let name = doc.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-        ui.label(RichText::new(name).strong()).on_hover_text(doc.path.display().to_string());
+        let path = doc.path.display().to_string();
+        let resp = ui
+            .add(egui::Label::new(RichText::new(name).strong()).sense(Sense::click()))
+            .on_hover_text(format!("{path}\nRight-click for Show in folder, Copy path and more"));
+        let mut file_act = None;
+        resp.context_menu(|ui| file_act = crate::fileops::menu(ui, &path, false));
+        ui.add(egui::Label::new(RichText::new(crate::index::parent(&path)).small().color(TEXT_DIM)).truncate());
+        if let Some(a) = file_act
+            && let Some(m) = crate::fileops::run(ui.ctx(), a, &path)
+        {
+            self.toast(m);
+        }
+        let Some(doc) = &self.doc else { return };
         let code = doc.d.insunits;
         let declared = dxf::insunits_mm(code).is_some();
         let mut unitless_as = self.settings.unitless_as;
@@ -1239,7 +1269,7 @@ impl App {
                 ui.label("• Click a value in the panel to copy it. A third click starts a new measurement.");
                 ui.add_space(6.0);
                 ui.label(RichText::new("Navigation").strong());
-                ui.label("Wheel: zoom at cursor · Drag (any button): pan · F / double-click empty space: fit · Esc: clear · Ctrl+O: open · Ctrl+F: search this computer · Ctrl+C: copy main value");
+                ui.label("Wheel: zoom at cursor · Drag (any button): pan · F / double-click empty space: fit · Esc: clear · Ctrl+O: open · Ctrl+F: search this computer · Ctrl+C: copy main value · Ctrl+Shift+C: copy file path · File menu or right-click a file: show in folder, open with, copy");
                 ui.add_space(6.0);
                 ui.label(RichText::new("DWG").strong());
                 ui.label(match crate::dwg::converter_name() {
@@ -1311,7 +1341,11 @@ impl App {
         if text {
             self.settings.show_text = !self.settings.show_text;
         }
-        if copy && let Some(row) = self.result.as_ref().and_then(|m| m.rows.iter().find(|r| r.primary)) {
+        let copy_path = ctx.input(|i| i.modifiers.command && i.modifiers.shift && i.key_pressed(Key::C));
+        if copy_path && let Some(p) = self.doc.as_ref().map(|d| d.path.display().to_string()) {
+            ctx.copy_text(p);
+            self.toast("Path copied");
+        } else if copy && let Some(row) = self.result.as_ref().and_then(|m| m.rows.iter().find(|r| r.primary)) {
             let v = self.fmt_val(&row.val);
             let v = v.split_whitespace().next().unwrap_or("").to_string();
             self.copy(ctx, v);

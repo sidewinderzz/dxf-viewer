@@ -141,6 +141,19 @@ pub fn open_with_picker(sample: &std::path::Path) {
     unsafe { ffi::SHOpenWithDialog(0, &info) };
 }
 
+/// Windows' "Open with" picker that opens the file in the chosen program (once; it doesn't
+/// change the default). Blocks until closed, so call it off the UI thread.
+#[cfg(windows)]
+pub fn open_with(file: &std::path::Path) {
+    let file = wide(&file.display().to_string());
+    // OAIF_EXEC: open the file with whatever the user picks.
+    let info = ffi::OpenAsInfo { file: file.as_ptr(), class: std::ptr::null(), flags: 0x4 };
+    unsafe { ffi::SHOpenWithDialog(0, &info) };
+}
+
+#[cfg(not(windows))]
+pub fn open_with(_file: &std::path::Path) {}
+
 /// Windows Settings → Default apps → DXF Viewer (has a "Set default" button on Windows 11).
 pub fn open_default_apps() {
     let _ = std::process::Command::new("explorer").arg("ms-settings:defaultapps?registeredAppUser=DXF%20Viewer").spawn();
