@@ -168,6 +168,8 @@ struct Pick {
     label: String,
     ent: Option<usize>,
     snap: Option<SnapKind>,
+    /// For a snap point: the entity it was found on (so an arc's midpoint can still show its radius).
+    on: Option<usize>,
 }
 
 // ------------------------------------------------------------------------------------- app
@@ -534,12 +536,14 @@ impl App {
                 label: format!("{} of {}", kind.name(), doc.d.entities[*ent].kind.to_lowercase()),
                 ent: None,
                 snap: Some(*kind),
+                on: Some(*ent),
             },
             Hit::Edge { ent } => Pick {
                 geo: Geo::from_prim(&doc.d.entities[*ent].prim)?,
                 label: self.describe(*ent),
                 ent: Some(*ent),
                 snap: None,
+                on: None,
             },
         })
     }
@@ -564,6 +568,29 @@ impl App {
     fn recompute(&mut self) {
         let geos: Vec<Geo> = self.sel.iter().map(|p| p.geo.clone()).collect();
         self.result = measure::measure(&geos);
+        // One snap point on an arc or circle (fillets are small, so clicks usually land on their
+        // midpoint or ends): show that curve's radius as well as the point.
+        if let Some(i) = self.snapped_curve()
+            && let (Some(doc), [p]) = (&self.doc, self.sel.as_slice())
+            && let Geo::Point(pt) = p.geo
+            && let Some(curve) = Geo::from_prim(&doc.d.entities[i].prim)
+            && let Some(mut m) = measure::measure(&[curve])
+        {
+            m.title = format!("{} · {}", m.title, p.label);
+            m.rows.push(measure::Row { label: "Picked point".into(), val: Val::Coord(pt), primary: false });
+            m.viz.push(Viz::Dot(pt));
+            m.note = Some("Click another item to measure from this point.".into());
+            self.result = Some(m);
+        }
+    }
+
+    /// The arc or circle under a single picked snap point, if any.
+    fn snapped_curve(&self) -> Option<usize> {
+        let doc = self.doc.as_ref()?;
+        match self.sel.as_slice() {
+            [p] if p.snap.is_some() => p.on.filter(|&i| matches!(doc.d.entities.get(i).map(|e| &e.prim), Some(Prim::Arc { .. }))),
+            _ => None,
+        }
     }
 
     fn fit(&mut self, rect: Rect) {
@@ -673,6 +700,9 @@ impl App {
                 draw_prim(&mut mesh, &doc.d.entities[i].prim, &xf, 3.0, SELECT, feather, clip);
             }
         }
+        if let Some(i) = self.snapped_curve() {
+            draw_prim(&mut mesh, &doc.d.entities[i].prim, &xf, 2.5, SELECT.gamma_multiply(0.8), feather, clip);
+        }
         if let Some(Hit::Edge { ent }) = &self.hover
             && !self.sel.iter().any(|p| p.ent == Some(*ent))
         {
@@ -693,7 +723,9 @@ impl App {
                         painter.line_segment([s - Vec2::X * 7.0, s + Vec2::X * 7.0], Stroke::new(1.0, DIM));
                         painter.line_segment([s - Vec2::Y * 7.0, s + Vec2::Y * 7.0], Stroke::new(1.0, DIM));
                     }
-                    Viz::Dim { a, b, offset } => self.draw_dim(painter, xf.p(*a), xf.p(*b), *offset, a.dist(*b)),
+                    Viz::Dim { a, b, offset } => self.draw_dim(painter, xf.p(*a), xf.p(*b), *offset, a.dist(*b), "", true),
+                    Viz::Radius { c, p } => self.draw_dim(painter, xf.p(*c), xf.p(*p), 0.0, c.dist(*p), "R ", false),
+                    Viz::Diameter { a, b } => self.draw_dim(painter, xf.p(*a), xf.p(*b), 0.0, a.dist(*b), "Ø ", true),
                 }
             }
         }
@@ -707,10 +739,12 @@ impl App {
         }
     }
 
-    fn draw_dim(&self, painter: &egui::Painter, a: Pos2, b: Pos2, offset: f32, value: f64) {
+    /// Dimension line with a label (prefix + value). oth_arrows: false puts a single arrow at .
+    #[allow(clippy::too_many_arguments)]
+    fn draw_dim(&self, painter: &egui::Painter, a: Pos2, b: Pos2, offset: f32, value: f64, prefix: &str, both_arrows: bool) {
         let d = b - a;
         let len = d.length();
-        let label = self.fmt_len(value);
+        let label = format!("{prefix}{}", self.fmt_len(value));
         let (dir, n) = if len > 1e-3 { (d / len, (d / len).rot90()) } else { (Vec2::X, Vec2::Y) };
         let (pa, pb) = (a + n * offset, b + n * offset);
         let stroke = Stroke::new(1.5, DIM);
@@ -722,7 +756,7 @@ impl App {
         if len > 1e-3 {
             painter.line_segment([pa, pb], stroke);
             if len > 22.0 {
-                for (tip, back) in [(pa, dir), (pb, -dir)] {
+                for (tip, back) in [(pa, dir), (pb, -dir)].into_iter().skip(if both_arrows { 0 } else { 1 }) {
                     painter.add(Shape::convex_polygon(
                         vec![tip, tip + back * 10.0 + n * 3.5, tip + back * 10.0 - n * 3.5],
                         DIM,

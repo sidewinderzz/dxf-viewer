@@ -80,6 +80,10 @@ pub struct Row {
 pub enum Viz {
     /// Dimension line with arrows and a length label; `offset` shifts it sideways in screen pixels.
     Dim { a: V2, b: V2, offset: f32 },
+    /// Radius leader from the centre to a point on the curve, labelled "R …".
+    Radius { c: V2, p: V2 },
+    /// Diameter across a circle, labelled "Ø …".
+    Diameter { a: V2, b: V2 },
     /// Thin dashed construction line.
     Guide { a: V2, b: V2 },
     Dot(V2),
@@ -146,7 +150,7 @@ fn single(g: &Geo) -> Measurement {
                 .len("Radius", *r, false)
                 .len("Circumference", TAU * r, false)
                 .row("Center", Val::Coord(*c), false);
-            m.viz.push(Viz::Dim { a: *c - v2(*r, 0.0), b: *c + v2(*r, 0.0), offset: 0.0 });
+            m.viz.push(Viz::Diameter { a: *c - v2(*r, 0.0), b: *c + v2(*r, 0.0) });
             m.viz.push(Viz::Dot(*c));
             m
         }
@@ -160,7 +164,7 @@ fn single(g: &Geo) -> Measurement {
                 .row("Included angle", Val::Ang(sweep), false)
                 .len("Chord", p0.dist(p1), false)
                 .row("Center", Val::Coord(*c), false);
-            m.viz.push(Viz::Dim { a: *c, b: *c + V2::polar(a0 + sweep * 0.5) * *r, offset: 0.0 });
+            m.viz.push(Viz::Radius { c: *c, p: *c + V2::polar(a0 + sweep * 0.5) * *r });
             m.viz.push(Viz::Dot(*c));
             m
         }
@@ -482,5 +486,16 @@ mod tests {
     fn point_and_curve_minimum() {
         let m = measure(&[Geo::Curve(vec![v2(0.0, 0.0), v2(10.0, 0.0), v2(10.0, 10.0)]), Geo::Point(v2(5.0, 2.0))]).unwrap();
         assert!((primary(&m, "Minimum distance") - 2.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn arcs_and_circles_get_labelled_radius_and_diameter() {
+        let arc = measure(&[Geo::Circle { c: v2(0.0, 0.0), r: 10.0, arc: Some((0.0, PI / 2.0)) }]).unwrap();
+        assert_eq!(arc.rows[0].label, "Radius");
+        assert!(arc.rows[0].primary);
+        assert!(arc.viz.iter().any(|v| matches!(v, Viz::Radius { c, p } if c.dist(*p) > 9.999 && c.dist(*p) < 10.001)));
+        let circle = measure(&[Geo::Circle { c: v2(0.0, 0.0), r: 5.0, arc: None }]).unwrap();
+        assert_eq!(circle.rows[0].label, "Diameter");
+        assert!(circle.viz.iter().any(|v| matches!(v, Viz::Diameter { a, b } if a.dist(*b) > 9.999)));
     }
 }

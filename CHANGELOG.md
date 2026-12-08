@@ -1,5 +1,10 @@
 # DXF Viewer changes
 
+## 0.2.6 - 2026-12-08
+- Radii always show: clicking a fillet or arc usually lands on its midpoint or end snap, which used to give only a point. Now a snap on an arc or circle also shows its radius (or diameter), arc length and angle, and highlights the arc.
+- Radius and diameter dimensions on the drawing are labelled R and Ø, Fusion style.
+- Search skips developer cache folders (Cargo/Rust caches and any folder marked with CACHEDIR.TAG), so test files from build tools no longer show up.
+
 ## 0.2.5 - 2026-12-08
 - New look: near-black navy surfaces with a brighter blue accent, the Inter typeface, softer corners and hairline borders, minimal tabs with an accent underline, and outline chips. Part previews are redrawn on the darker background.
 

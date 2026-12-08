@@ -174,12 +174,28 @@ pub struct Scan {
     pub roots: Vec<String>,
 }
 
-fn skip_dir(name: &str, parent_is_root: bool) -> bool {
+/// Folders never worth searching: system folders, and developer caches (package downloads and
+/// build output hold copies of test drawings, not your parts).
+fn skip_dir(name: &str, parent: &str, parent_is_root: bool) -> bool {
     let n = name.to_ascii_lowercase();
+    let parent = parent.to_ascii_lowercase();
     matches!(
         n.as_str(),
-        "$recycle.bin" | "system volume information" | "$winreagent" | "config.msi" | "$sysreset" | "node_modules" | ".git" | "winsxs"
+        "$recycle.bin"
+            | "system volume information"
+            | "$winreagent"
+            | "config.msi"
+            | "$sysreset"
+            | "node_modules"
+            | ".git"
+            | "winsxs"
+            | ".cargo"
+            | ".rustup"
+            | "__pycache__"
+            | ".venv"
     ) || (parent_is_root && matches!(n.as_str(), "windows" | "recovery" | "$windows.~bt" | "$windows.~ws"))
+        // Cargo's download caches when CARGO_HOME isn't the usual .cargo folder.
+        || (matches!(parent.as_str(), "cargo" | ".cargo") && matches!(n.as_str(), "registry" | "git"))
 }
 
 /// Starts scanning `roots` on background threads. `skip` holds folders to leave out (e.g. the
@@ -236,6 +252,8 @@ pub fn start(roots: Vec<String>, skip: Vec<PathBuf>, on_progress: impl Fn() + Se
                 if let Ok(rd) = std::fs::read_dir(&dir) {
                     scan.folders.fetch_add(1, Ordering::Relaxed);
                     let mut files = 0;
+                    let mut cache_dir = false;
+                    let dir_name = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                     for e in rd.flatten() {
                         let Ok(ft) = e.file_type() else { continue };
                         if ft.is_symlink() {
@@ -244,7 +262,7 @@ pub fn start(roots: Vec<String>, skip: Vec<PathBuf>, on_progress: impl Fn() + Se
                         let name = e.file_name();
                         let name = name.to_string_lossy();
                         if ft.is_dir() {
-                            if !skip_dir(&name, is_root) {
+                            if !skip_dir(&name, &dir_name, is_root) {
                                 let p = e.path();
                                 if !skip.iter().any(|s| s == &p) {
                                     subdirs.push((p, false));
@@ -252,6 +270,9 @@ pub fn start(roots: Vec<String>, skip: Vec<PathBuf>, on_progress: impl Fn() + Se
                             }
                         } else {
                             files += 1;
+                            if name.eq_ignore_ascii_case("CACHEDIR.TAG") {
+                                cache_dir = true; // a build/cache folder (e.g. Rust's target)
+                            }
                             if is_cad(&name)
                                 && let Ok(md) = e.metadata()
                             {
@@ -266,6 +287,10 @@ pub fn start(roots: Vec<String>, skip: Vec<PathBuf>, on_progress: impl Fn() + Se
                         }
                     }
                     scan.files.fetch_add(files, Ordering::Relaxed);
+                    if cache_dir {
+                        subdirs.clear();
+                        found.clear();
+                    }
                 }
                 if !found.is_empty() {
                     scan.found_count.fetch_add(found.len() as u64, Ordering::Relaxed);
@@ -333,11 +358,16 @@ mod tests {
         std::fs::write(dir.join("a/x.dwg"), b"AC1032").unwrap();
         std::fs::write(dir.join("a/notes.txt"), b"x").unwrap();
         std::fs::write(dir.join("node_modules/skip.dxf"), b"x").unwrap();
+        std::fs::create_dir_all(dir.join("build/out")).unwrap();
+        std::fs::write(dir.join("build/CACHEDIR.TAG"), b"Signature: 8a477f597d28d172789f06886806bc55").unwrap();
+        std::fs::write(dir.join("build/out/cached.dxf"), b"x").unwrap();
+        std::fs::create_dir_all(dir.join("tools/cargo/git/checkouts")).unwrap();
+        std::fs::write(dir.join("tools/cargo/git/checkouts/fixture.dxf"), b"x").unwrap();
         let (found, _, files, _) = scan_blocking(vec![dir.to_string_lossy().into_owned()]);
         let mut names: Vec<&str> = found.iter().map(|e| file_name(&e.path)).collect();
         names.sort();
         assert_eq!(names, ["Part-1.DXF", "x.dwg"]);
-        assert_eq!(files, 3);
+        assert_eq!(files, 4);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
