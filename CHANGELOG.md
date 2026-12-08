@@ -1,5 +1,8 @@
 # DXF Viewer changes
 
+## 0.2.4 - 2026-12-08
+- Search results no longer carry a DXF label on every drawing; only DWG files are marked.
+
 ## 0.2.3 - 2026-12-08
 - Search: click a drawing to select it and keep it in the preview pane; double-click (or Enter) opens it with the measuring tools. Up/Down (and Left/Right in the grid views) move the selection, Esc clears it.
 - Big "Open and measure" button under the preview.

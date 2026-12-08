@@ -848,11 +848,14 @@ fn chip(ui: &mut egui::Ui, label: &str, on: bool) -> egui::Response {
     ui.add(b)
 }
 
+/// Marks DWG files only: DXF is the norm here, so it needs no label.
 fn badge(p: &egui::Painter, pos: Pos2, dwg: bool) {
+    if !dwg {
+        return;
+    }
     let r = Rect::from_min_size(pos, Vec2::new(36.0, 18.0));
-    let c = if dwg { Color32::from_rgb(0xD9, 0x53, 0x1E) } else { Color32::from_rgb(0x06, 0x96, 0xD7) };
-    p.rect_filled(r, 4.0, c);
-    p.text(r.center(), Align2::CENTER_CENTER, if dwg { "DWG" } else { "DXF" }, FontId::proportional(11.0), Color32::WHITE);
+    p.rect_filled(r, 4.0, Color32::from_rgb(0xD9, 0x53, 0x1E));
+    p.text(r.center(), Align2::CENTER_CENTER, "DWG", FontId::proportional(11.0), Color32::WHITE);
 }
 
 fn thumb_at(p: &egui::Painter, thumbs: &mut Thumbs, it: &Item, rect: Rect, large: bool) {
