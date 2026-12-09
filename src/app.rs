@@ -174,6 +174,27 @@ struct Pick {
 
 // ------------------------------------------------------------------------------------- app
 
+/// One open drawing's own state. The active drawing's state lives in `App`'s fields; the other
+/// tabs keep theirs here until they are switched to.
+#[derive(Default)]
+struct DocState {
+    doc: Option<Doc>,
+    view: View,
+    pending_fit: bool,
+    sel: Vec<Pick>,
+    result: Option<Measurement>,
+}
+
+impl Default for View {
+    fn default() -> Self {
+        View { center: V2::default(), scale: 1.0 }
+    }
+}
+
+fn same_file(a: &Path, b: &Path) -> bool {
+    a.as_os_str().to_string_lossy().eq_ignore_ascii_case(&b.as_os_str().to_string_lossy())
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
     Search,
@@ -182,6 +203,13 @@ enum Tab {
 
 pub struct App {
     tab: Tab,
+    /// Open drawings, in tab order; 	abs[cur] is None because its state is in the fields below.
+    tabs: Vec<Option<DocState>>,
+    cur: usize,
+    /// Files waiting to load (opened while another was loading).
+    queued: Vec<PathBuf>,
+    /// Files handed over by later launches (see instance).
+    incoming: Option<mpsc::Receiver<Vec<PathBuf>>>,
     search: Search,
     assoc: assoc::Status,
     assoc_checked: Instant,
@@ -248,8 +276,9 @@ fn save_png(path: &Path, image: &egui::ColorImage) -> Result<(), String> {
 const LOGO_RGBA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/icon64.rgba"));
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext<'_>, open: Option<PathBuf>) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>, open: Vec<PathBuf>, incoming: Option<mpsc::Receiver<Vec<PathBuf>>>) -> Self {
         let ctx = &cc.egui_ctx;
+        let _ = crate::instance::CTX.set(ctx.clone());
         crate::theme::install(ctx);
         let logo = ctx.load_texture(
             "logo",
@@ -258,8 +287,12 @@ impl App {
         );
         let settings = Settings::load();
         let mut app = App {
-            tab: if open.is_some() { Tab::Viewer } else { Tab::Search },
-            search: Search::new(ctx, open.is_none()),
+            tab: if open.is_empty() { Tab::Search } else { Tab::Viewer },
+            tabs: vec![],
+            cur: 0,
+            queued: vec![],
+            incoming,
+            search: Search::new(ctx, open.is_empty()),
             assoc: assoc::status(".dxf"),
             assoc_checked: Instant::now(),
             picker_open: Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -285,7 +318,7 @@ impl App {
             title: String::new(),
             qa: None,
         };
-        if let Some(p) = open {
+        for p in open {
             app.open(p, ctx);
         }
         app
@@ -294,6 +327,19 @@ impl App {
     fn open(&mut self, path: PathBuf, ctx: &egui::Context) {
         // Full path, so Show in folder / Copy path work for files opened from a relative path.
         let path = std::path::absolute(&path).unwrap_or(path);
+        self.tab = Tab::Viewer;
+        // Already open: just show its tab.
+        if let Some(i) = self.tab_index_of(&path) {
+            self.switch_tab(i);
+            return;
+        }
+        if self.loading.as_ref().is_some_and(|l| same_file(&l.path, &path)) || self.queued.iter().any(|q| same_file(q, &path)) {
+            return;
+        }
+        if self.loading.is_some() {
+            self.queued.push(path);
+            return;
+        }
         let (tx, rx) = mpsc::channel();
         let p = path.clone();
         let ctx2 = ctx.clone();
@@ -359,16 +405,16 @@ impl App {
                         if let Some(code) = Some(d.insunits).filter(|c| *c == 1 || *c == 4) {
                             self.settings.display = if code == 1 { Unit::In } else { Unit::Mm };
                         }
-                        self.doc = Some(Doc { path: done.path, d, ms: done.ms, id: self.next_doc_id });
+                        let doc = Doc { path: done.path, d, ms: done.ms, id: self.next_doc_id };
                         self.next_doc_id += 1;
-                        self.sel.clear();
-                        self.result = None;
-                        self.hover = None;
-                        self.mesh_cache = None;
-                        self.pending_fit = true;
+                        self.add_tab(doc);
                     }
                     Err(LoadErr::Msg(m)) => self.error = Some((format!("{}\n\n{m}", done.path.display()), false)),
                     Err(LoadErr::NeedDwgConverter) => self.error = Some((done.path.display().to_string(), true)),
+                }
+                if !self.queued.is_empty() {
+                    let next = self.queued.remove(0);
+                    self.open(next, ctx);
                 }
                 ctx.request_repaint();
             }
@@ -377,6 +423,174 @@ impl App {
                 self.loading = None;
                 self.error = Some(("The loader stopped unexpectedly.".into(), false));
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ drawing tabs
+
+    fn stash(&mut self) -> DocState {
+        self.hover = None;
+        self.mesh_cache = None;
+        self.cursor = None;
+        DocState {
+            doc: self.doc.take(),
+            view: self.view,
+            pending_fit: std::mem::take(&mut self.pending_fit),
+            sel: std::mem::take(&mut self.sel),
+            result: self.result.take(),
+        }
+    }
+
+    fn unstash(&mut self, s: DocState) {
+        self.doc = s.doc;
+        self.view = s.view;
+        self.pending_fit = s.pending_fit;
+        self.sel = s.sel;
+        self.result = s.result;
+        self.hover = None;
+        self.mesh_cache = None;
+        self.cursor = None;
+    }
+
+    /// Path of each open drawing, in tab order.
+    fn tab_paths(&self) -> Vec<Option<PathBuf>> {
+        (0..self.tabs.len())
+            .map(|i| {
+                let doc = if i == self.cur { self.doc.as_ref() } else { self.tabs[i].as_ref().and_then(|s| s.doc.as_ref()) };
+                doc.map(|d| d.path.clone())
+            })
+            .collect()
+    }
+
+    fn tab_index_of(&self, path: &Path) -> Option<usize> {
+        self.tab_paths().iter().position(|p| p.as_deref().is_some_and(|p| same_file(p, path)))
+    }
+
+    /// Shows the drawing in tab `i`.
+    fn switch_tab(&mut self, i: usize) {
+        self.tab = Tab::Viewer;
+        if i >= self.tabs.len() || i == self.cur {
+            return;
+        }
+        let s = self.stash();
+        self.tabs[self.cur] = Some(s);
+        let next = self.tabs[i].take().unwrap_or_default();
+        self.cur = i;
+        self.unstash(next);
+    }
+
+    /// A freshly loaded drawing gets its own tab (or refreshes its existing one).
+    fn add_tab(&mut self, doc: Doc) {
+        if let Some(i) = self.tab_index_of(&doc.path) {
+            self.switch_tab(i);
+        } else {
+            if !self.tabs.is_empty() {
+                let s = self.stash();
+                self.tabs[self.cur] = Some(s);
+            }
+            self.tabs.push(None);
+            self.cur = self.tabs.len() - 1;
+        }
+        self.unstash(DocState { doc: Some(doc), view: View::default(), pending_fit: true, sel: vec![], result: None });
+        self.tab = Tab::Viewer;
+    }
+
+    fn close_tab(&mut self, i: usize) {
+        if i >= self.tabs.len() {
+            return;
+        }
+        self.tabs.remove(i);
+        if i == self.cur {
+            drop(self.stash());
+            if self.tabs.is_empty() {
+                self.cur = 0;
+                self.tab = Tab::Search;
+                return;
+            }
+            self.cur = i.min(self.tabs.len() - 1);
+            let next = self.tabs[self.cur].take().unwrap_or_default();
+            self.unstash(next);
+        } else if i < self.cur {
+            self.cur -= 1;
+        }
+    }
+
+    /// The strip of open drawings under the top bar (Viewer side only).
+    fn doc_tabs(&mut self, ui: &mut egui::Ui) {
+        let paths = self.tab_paths();
+        let loading = self.loading.as_ref().map(|l| l.path.clone());
+        if paths.is_empty() && loading.is_none() {
+            return;
+        }
+        let mut switch = None;
+        let mut close = None;
+        let mut close_all = false;
+        egui::Panel::top("doc-tabs")
+            .exact_size(36.0)
+            .frame(egui::Frame::new().fill(PANEL_DARK).inner_margin(egui::Margin { left: 8, right: 8, top: 5, bottom: 0 }))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    let menu_w = 150.0;
+                    egui::ScrollArea::horizontal()
+                        .id_salt("doc-tab-scroll")
+                        .max_width((ui.available_width() - menu_w).max(100.0))
+                        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                for (i, p) in paths.iter().enumerate() {
+                                    let name = p.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                                    let active = i == self.cur;
+                                    let (resp, x) = doc_tab(ui, i, &name, active, true);
+                                    let full = p.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
+                                    if x || resp.middle_clicked() {
+                                        close = Some(i);
+                                    } else if resp.clicked() {
+                                        switch = Some(i);
+                                    }
+                                    resp.on_hover_text(format!("{full}\nMiddle-click or × to close"));
+                                }
+                                if let Some(l) = &loading {
+                                    let name = l.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                                    doc_tab(ui, usize::MAX, &format!("Opening {name}…"), false, false);
+                                }
+                            });
+                        });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.menu_button(format!("All drawings ({})", paths.len()), |ui| {
+                            ui.set_min_width(260.0);
+                            for (i, p) in paths.iter().enumerate() {
+                                let name = p.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                                ui.horizontal(|ui| {
+                                    if ui.small_button("×").on_hover_text("Close").clicked() {
+                                        close = Some(i);
+                                    }
+                                    let label = if i == self.cur { RichText::new(&name).color(ACCENT) } else { RichText::new(&name) };
+                                    if ui.button(label).clicked() {
+                                        switch = Some(i);
+                                        ui.close();
+                                    }
+                                });
+                            }
+                            ui.separator();
+                            if ui.button("Close all drawings").clicked() {
+                                close_all = true;
+                                ui.close();
+                            }
+                        })
+                        .response
+                        .on_hover_text("Every open drawing (Ctrl+Tab switches, Ctrl+W closes)");
+                    });
+                });
+            });
+        if close_all {
+            while !self.tabs.is_empty() {
+                self.close_tab(self.tabs.len() - 1);
+            }
+        } else if let Some(i) = close {
+            self.close_tab(i);
+        } else if let Some(i) = switch {
+            self.switch_tab(i);
         }
     }
 
@@ -784,10 +998,9 @@ impl App {
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
                     // The window title bar already shows the icon and app name.
-                    let viewer_name = match (&self.doc, &self.loading) {
-                        (_, Some(l)) => l.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
-                        (Some(d), None) => d.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
-                        _ => "Viewer".into(),
+                    let viewer_name = match self.tabs.len() {
+                        0 | 1 => "Viewer".to_string(),
+                        n => format!("Viewer ({n})"),
                     };
                     for (tab, label, tip) in [
                         (Tab::Search, "Search".to_string(), "Find drawings on this computer (Ctrl+F)"),
@@ -1302,7 +1515,7 @@ impl App {
                 ui.label("• Click a value in the panel to copy it. A third click starts a new measurement.");
                 ui.add_space(6.0);
                 ui.label(RichText::new("Navigation").strong());
-                ui.label("Wheel: zoom at cursor · Drag (any button): pan · F / double-click empty space: fit · Esc: clear · Ctrl+O: open · Ctrl+F: search this computer · Ctrl+C: copy main value · Ctrl+Shift+C: copy file path · File menu or right-click a file: show in folder, open with, copy");
+                ui.label("Wheel: zoom at cursor · Drag (any button): pan · F / double-click empty space: fit · Esc: clear · Ctrl+O: open · Ctrl+F: search this computer · Ctrl+Tab: next drawing · Ctrl+W: close drawing · Ctrl+C: copy main value · Ctrl+Shift+C: copy file path · File menu or right-click a file: show in folder, open with, copy");
                 ui.add_space(6.0);
                 ui.label(RichText::new("DWG").strong());
                 ui.label(match crate::dwg::converter_name() {
@@ -1346,6 +1559,24 @@ impl App {
             self.search.refresh_if_older(ctx, 300);
             return;
         }
+        if self.tab == Tab::Viewer && !self.tabs.is_empty() {
+            let (close, next, prev) = ctx.input_mut(|i| {
+                (
+                    i.consume_key(egui::Modifiers::COMMAND, Key::W),
+                    i.consume_key(egui::Modifiers::COMMAND, Key::Tab),
+                    i.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, Key::Tab),
+                )
+            });
+            let n = self.tabs.len();
+            if close {
+                self.close_tab(self.cur);
+                return;
+            } else if next {
+                self.switch_tab((self.cur + 1) % n);
+            } else if prev {
+                self.switch_tab((self.cur + n - 1) % n);
+            }
+        }
         if ctx.memory(|m| m.focused().is_some()) || self.tab == Tab::Search {
             if ctx.input(|i| i.modifiers.command && i.key_pressed(Key::O)) {
                 self.open_dialog(ctx);
@@ -1386,9 +1617,13 @@ impl App {
     }
 
     fn install_update(&mut self, ctx: &egui::Context, installer: PathBuf) {
-        if let Some(doc) = &self.doc {
+        // Reopen every tab after the update, the current one last so it is shown.
+        let mut paths: Vec<PathBuf> = self.tab_paths().into_iter().enumerate().filter(|(i, _)| *i != self.cur).filter_map(|(_, p)| p).collect();
+        paths.extend(self.doc.as_ref().map(|d| d.path.clone()));
+        if !paths.is_empty() {
             let _ = std::fs::create_dir_all(data_dir());
-            let _ = std::fs::write(data_dir().join("restore.txt"), doc.path.to_string_lossy().as_bytes());
+            let list: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
+            let _ = std::fs::write(data_dir().join("restore.txt"), list.join("\n"));
         } else {
             let _ = std::fs::remove_file(data_dir().join("restore.txt"));
         }
@@ -1406,13 +1641,43 @@ impl App {
     }
 }
 
-/// Reads the file to reopen after an update (and forgets it).
-pub fn take_restore() -> Option<PathBuf> {
+/// Reads the drawings to reopen after an update (and forgets them).
+pub fn take_restore() -> Vec<PathBuf> {
     let p = data_dir().join("restore.txt");
-    let s = std::fs::read_to_string(&p).ok()?;
+    let Ok(s) = std::fs::read_to_string(&p) else { return vec![] };
     let _ = std::fs::remove_file(&p);
-    let path = PathBuf::from(s.trim());
-    path.is_file().then_some(path)
+    s.lines().map(|l| PathBuf::from(l.trim())).filter(|p| p.is_file()).collect()
+}
+
+/// One tab in the drawing strip. Returns its response and whether its × was clicked.
+fn doc_tab(ui: &mut egui::Ui, i: usize, name: &str, active: bool, closable: bool) -> (egui::Response, bool) {
+    let short: String = if name.chars().count() > 30 { format!("{}…", name.chars().take(29).collect::<String>()) } else { name.to_string() };
+    let galley = ui.painter().layout_no_wrap(short, FontId::proportional(13.0), if active { TEXT } else { TEXT_DIM });
+    let w = galley.size().x + if closable { 44.0 } else { 24.0 };
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 31.0), Sense::click());
+    let x_rect = Rect::from_center_size(Pos2::new(rect.right() - 15.0, rect.center().y), Vec2::splat(18.0));
+    let x_resp = closable.then(|| ui.interact(x_rect, ui.id().with(("doc-tab-x", i)), Sense::click()));
+    let p = ui.painter();
+    let fill = if active { CANVAS } else if resp.hovered() { SURFACE } else { Color32::TRANSPARENT };
+    p.rect_filled(rect, egui::CornerRadius { nw: 8, ne: 8, sw: 0, se: 0 }, fill);
+    if active {
+        p.hline(rect.x_range().shrink(8.0), rect.top() + 1.0, Stroke::new(2.0, ACCENT));
+    }
+    p.galley(Pos2::new(rect.left() + 12.0, rect.center().y - galley.size().y * 0.5), galley, TEXT);
+    let mut x_clicked = false;
+    if let Some(x) = x_resp {
+        if active || resp.hovered() || x.hovered() {
+            if x.hovered() {
+                p.circle_filled(x_rect.center(), 9.0, SURFACE_HI);
+            }
+            let (c, s) = (x_rect.center(), 3.5);
+            let st = Stroke::new(1.4, if x.hovered() { TEXT } else { TEXT_DIM });
+            p.line_segment([c + Vec2::new(-s, -s), c + Vec2::new(s, s)], st);
+            p.line_segment([c + Vec2::new(-s, s), c + Vec2::new(s, -s)], st);
+        }
+        x_clicked = x.clicked();
+    }
+    (resp, x_clicked)
 }
 
 fn acad_version(v: &str) -> String {
@@ -1602,8 +1867,17 @@ impl eframe::App for App {
         self.updater.tick(&ctx);
         self.poll_loading(&ctx);
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
-        if let Some(p) = dropped.into_iter().next() {
+        for p in dropped {
             self.open(p, &ctx);
+        }
+        // Files opened while this window was already running (double-click, Open with…).
+        let handed: Vec<Vec<PathBuf>> = self.incoming.as_ref().map(|rx| rx.try_iter().collect()).unwrap_or_default();
+        for files in handed {
+            for p in files {
+                self.open(p, &ctx);
+            }
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         }
         self.shortcuts(&ctx);
         if let Some(qa) = &mut self.qa {
@@ -1663,6 +1937,7 @@ impl eframe::App for App {
                 self.open(p, &ctx);
             }
         } else {
+            self.doc_tabs(ui);
             self.status_bar(ui);
             self.side_panel(ui);
             egui::CentralPanel::default().frame(egui::Frame::new().fill(CANVAS)).show(ui, |ui| self.canvas(ui));

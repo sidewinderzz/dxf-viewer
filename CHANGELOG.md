@@ -1,5 +1,10 @@
 # DXF Viewer changes
 
+## 0.2.7 - 2026-12-09
+- One window, many drawings: opening a drawing while DXF Viewer is running (double-click, Open with, several files at once) opens it in a new tab of the running window and brings it to the front, instead of starting another copy. Opening a drawing that's already open switches to its tab.
+- Drawing tabs under the top bar, each keeping its own zoom and measurement. Close with × or a middle-click; Ctrl+Tab / Ctrl+Shift+Tab switch, Ctrl+W closes; All drawings lists every open one. Dropping several files opens them all.
+- After an update, every open drawing is reopened.
+
 ## 0.2.6 - 2026-12-08
 - Radii always show: clicking a fillet or arc usually lands on its midpoint or end snap, which used to give only a point. Now a snap on an arc or circle also shows its radius (or diameter), arc length and angle, and highlights the arc.
 - Radius and diameter dimensions on the drawing are labelled R and Ø, Fusion style.

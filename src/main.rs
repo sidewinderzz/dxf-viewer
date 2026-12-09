@@ -7,6 +7,7 @@ mod dxf;
 mod fileops;
 mod geom;
 mod index;
+mod instance;
 mod measure;
 mod search;
 mod send;
@@ -36,16 +37,24 @@ fn main() -> eframe::Result<()> {
         }
         std::process::exit(0);
     }
-    // First positional argument (not a flag, and not the value of a flag) is the file to open.
+    // Positional arguments (not flags, and not the value of a flag) are files to open, each in a tab.
     let valued = ["--qa-shot", "--qa-pick", "--qa-hover", "--qa-zoom", "--qa-wait", "--qa-search", "--qa-view"];
-    let mut open = args
+    let mut open: Vec<PathBuf> = args
         .iter()
         .enumerate()
-        .find(|(i, a)| !a.starts_with("--") && !(*i > 0 && valued.contains(&args[i - 1].as_str())))
-        .map(|(_, a)| PathBuf::from(a));
-    if args.iter().any(|a| a == "--restore") && open.is_none() {
+        .filter(|(i, a)| !a.starts_with("--") && !(*i > 0 && valued.contains(&args[i - 1].as_str())))
+        .map(|(_, a)| PathBuf::from(a))
+        .collect();
+    if args.iter().any(|a| a == "--restore") && open.is_empty() {
         open = app::take_restore();
     }
+    // One window: hand the files to a running DXF Viewer if there is one (not for automated
+    // screenshots, and `--new-window` forces a separate window).
+    let standalone = args.iter().any(|a| a.starts_with("--qa-") || a == "--new-window");
+    if !standalone && instance::forward_or_claim(&open) {
+        return Ok(());
+    }
+    let incoming = (!standalone).then(instance::listen);
     // QA screenshot mode: --qa-shot out.png [--qa-pick x,y]... [--qa-hover x,y] [--qa-zoom f]
     let point = |s: &str| {
         let (x, y) = s.split_once(',')?;
@@ -74,7 +83,7 @@ fn main() -> eframe::Result<()> {
         ..Default::default()
     };
     eframe::run_native("DXF Viewer", options, Box::new(move |cc| {
-        let mut app = app::App::new(cc, open);
+        let mut app = app::App::new(cc, open, incoming);
         app.qa = qa;
         Ok(Box::new(app))
     }))

@@ -26,6 +26,7 @@ The **Search** tab (Ctrl+F) finds every DXF and DWG on your computer as you type
 ### Viewing and measuring
 
 - **Open**: double-click a `.dxf` in Explorer, click a search result, drag a file onto the window, or press Ctrl+O.
+- **Tabs**: every drawing opens in its own tab in the same window, even when you double-click files in Explorer while DXF Viewer is already open. Ctrl+Tab switches, Ctrl+W or a middle-click closes, and **All drawings** lists them. Start it with `--new-window` to get a separate window.
 - **Navigate**: use the wheel to zoom at the cursor, drag with any mouse button to pan, and press **F** (or double-click empty space) to fit.
 - **Measure**: hover to highlight. Near endpoints, midpoints and centers a snap marker appears. Click one or two items:
 
