@@ -57,7 +57,9 @@ DXF Viewer can hand a drawing to another program (a nesting, CAM or machine-cont
 [{ "name": "My CAM", "inbox": "%LOCALAPPDATA%\\MyCam\\Inbox" }]
 ```
 
-A **Send to My CAM** button then appears in the preview pane, the right-click menu and the viewer, as long as the folder that holds the inbox exists. Each send copies the drawing into the inbox as `<unix-time>-<name>.dxf`, then writes `<unix-time>-<name>.json`:
+A **Send to My CAM** button then appears in the preview pane, the right-click menu and the viewer, as long as the folder that holds the inbox exists.
+
+Programs can also register themselves, so their button appears with no setup: they write one target (same fields, plus `"exe"`, their own path) to `%LOCALAPPDATA%\DXFViewer\send-targets.d\<program>.json`, for example each time they start. A registered target is hidden once its `exe` no longer exists, so uninstalling the program removes the button. The hand-edited list wins if both name the same program. Each send copies the drawing into the inbox as `<unix-time>-<name>.dxf`, then writes `<unix-time>-<name>.json`:
 
 ```json
 { "format": "drawing-inbox/1", "file": "1765100000-bracket.dxf", "original_name": "bracket.dxf",

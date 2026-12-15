@@ -1,9 +1,16 @@
 //! "Send to …": drops a copy of a drawing into another app's inbox folder (e.g. a CAM, nesting
 //! or machine-control program), which picks it up from there.
 //!
-//! Targets are listed in `%LOCALAPPDATA%\DXFViewer\send-targets.json`:
-//! `[{"name": "My CAM", "inbox": "%LOCALAPPDATA%\\MyCam\\Inbox"}]` (`%VAR%` is expanded).
-//! A target is shown only while the folder that holds its inbox exists.
+//! Targets come from two places (`%VAR%` is expanded in paths):
+//! - `%LOCALAPPDATA%\DXFViewer\send-targets.json`, a list you edit by hand:
+//!   `[{"name": "My CAM", "inbox": "%LOCALAPPDATA%\\MyCam\\Inbox"}]`.
+//! - `%LOCALAPPDATA%\DXFViewer\send-targets.d\*.json`, where other programs register themselves
+//!   (one target, or a list, per file), so their Send button appears with no setup. A registering
+//!   program should also give `"exe"`, its own path: the target is then hidden once it is
+//!   uninstalled, even if the file is left behind.
+//!
+//! A target is shown only while the folder that holds its inbox (and its `exe`, if given) exists.
+//! The hand-edited list wins when both name the same program.
 //!
 //! Inbox contract (`drawing-inbox/1`):
 //! - Each send writes `<unix-time>-<name>.<ext>` (a copy of the drawing), then
@@ -36,6 +43,9 @@ pub struct Target {
     /// Send as a batch folder with this manifest instead of a flat copy + `drawing-inbox/1` JSON.
     #[serde(default)]
     pub batch: Option<Batch>,
+    /// The receiving program's exe: the target is hidden when it no longer exists.
+    #[serde(default)]
+    pub exe: Option<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
@@ -56,9 +66,9 @@ impl Target {
         self.extensions.is_empty()
             || Path::new(path).extension().is_some_and(|e| self.extensions.iter().any(|x| e.eq_ignore_ascii_case(x.trim_start_matches('.'))))
     }
-    /// The app is installed if the folder that contains its inbox exists.
+    /// The program is installed: the folder that holds its inbox exists, and so does its exe.
     fn present(&self) -> bool {
-        self.inbox_path().parent().is_some_and(|p| p.is_dir())
+        self.inbox_path().parent().is_some_and(|p| p.is_dir()) && self.exe.as_deref().is_none_or(|e| Path::new(&expand(e)).is_file())
     }
 }
 
@@ -95,6 +105,31 @@ pub fn config_path() -> PathBuf {
     crate::update::data_dir().join("send-targets.json")
 }
 
+/// Folder where other programs register themselves as send targets.
+pub fn registry_dir() -> PathBuf {
+    crate::update::data_dir().join("send-targets.d")
+}
+
+/// A file holding one target or a list of them.
+fn read_targets(path: &Path) -> Vec<Target> {
+    let Ok(b) = std::fs::read(path) else { return vec![] };
+    serde_json::from_slice::<Vec<Target>>(&b).or_else(|_| serde_json::from_slice::<Target>(&b).map(|t| vec![t])).unwrap_or_default()
+}
+
+/// The hand-edited list, then every registration (by file name), one per program name, installed only.
+fn load_targets(config: &Path, registry: &Path) -> Vec<Target> {
+    let mut all = read_targets(config);
+    if let Ok(rd) = std::fs::read_dir(registry) {
+        let mut files: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("json"))).collect();
+        files.sort();
+        for f in files {
+            all.extend(read_targets(&f));
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    all.into_iter().filter(|t| !t.name.trim().is_empty() && seen.insert(t.name.to_lowercase())).filter(Target::present).collect()
+}
+
 static CACHE: Mutex<Option<(Instant, Vec<Target>)>> = Mutex::new(None);
 
 /// Installed targets (re-read every few seconds, so edits and installs show up without a restart).
@@ -105,13 +140,7 @@ pub fn targets() -> Vec<Target> {
     {
         return v.clone();
     }
-    let v: Vec<Target> = std::fs::read(config_path())
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Vec<Target>>(&b).ok())
-        .unwrap_or_default()
-        .into_iter()
-        .filter(Target::present)
-        .collect();
+    let v = load_targets(&config_path(), &registry_dir());
     *c = Some((Instant::now(), v.clone()));
     v
 }
@@ -251,6 +280,33 @@ mod tests {
         let names: Vec<String> = std::fs::read_dir(&inbox).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
         assert_eq!(names.len(), 1);
         assert!(send(&target, &dir.join("x.dwg")).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn registered_targets_show_while_their_program_is_installed() {
+        let dir = std::env::temp_dir().join(format!("dxfv-registry-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (app, reg) = (dir.join("App"), dir.join("send-targets.d"));
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::create_dir_all(&reg).unwrap();
+        let exe = app.join("app.exe");
+        std::fs::write(&exe, b"x").unwrap();
+        let js = |s: &Path| serde_json::to_string(&s.display().to_string()).unwrap();
+        // A registered program (single object), one whose exe is gone, and a hand-edited override.
+        std::fs::write(reg.join("a.json"), format!(r#"{{"name":"Nester","inbox":{},"exe":{}}}"#, js(&app.join("Inbox")), js(&exe))).unwrap();
+        std::fs::write(reg.join("b.json"), format!(r#"[{{"name":"Gone","inbox":{},"exe":{}}}]"#, js(&app.join("Inbox")), js(&app.join("missing.exe")))).unwrap();
+        std::fs::write(reg.join("notes.txt"), b"ignored").unwrap();
+        let names = |v: Vec<Target>| v.into_iter().map(|t| t.name).collect::<Vec<_>>();
+        assert_eq!(names(load_targets(&dir.join("none.json"), &reg)), ["Nester"]);
+        let config = dir.join("send-targets.json");
+        std::fs::write(&config, format!(r#"[{{"name":"nester","inbox":{}}}]"#, js(&app.join("Other")))).unwrap();
+        let v = load_targets(&config, &reg);
+        assert_eq!(v.len(), 1);
+        assert!(v[0].inbox.ends_with("Other"), "the hand-edited entry wins");
+        std::fs::remove_file(&exe).unwrap();
+        std::fs::remove_file(&config).unwrap();
+        assert!(load_targets(&config, &reg).is_empty(), "hidden once the program is uninstalled");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -1,5 +1,8 @@
 # DXF Viewer changes
 
+## 0.2.8 - 2026-12-15
+- Send to: programs can register themselves in send-targets.d, so their Send button appears with no setup and disappears when they are uninstalled.
+
 ## 0.2.7 - 2026-12-09
 - One window, many drawings: opening a drawing while DXF Viewer is running (double-click, Open with, several files at once) opens it in a new tab of the running window and brings it to the front, instead of starting another copy. Opening a drawing that's already open switches to its tab.
 - Drawing tabs under the top bar, each keeping its own zoom and measurement. Close with × or a middle-click; Ctrl+Tab / Ctrl+Shift+Tab switch, Ctrl+W closes; All drawings lists every open one. Dropping several files opens them all.
