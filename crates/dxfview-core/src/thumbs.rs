@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 
 /// Bump when the look of previews changes so old cached PNGs are redrawn.
-const STYLE: u32 = 2;
+const STYLE: u32 = 3;
 pub const SMALL: u32 = 96;
 pub const LARGE: u32 = 320;
 const BG: [f32; 3] = [0x07 as f32 / 255.0, 0x09 as f32 / 255.0, 0x0D as f32 / 255.0];
@@ -36,6 +36,11 @@ struct Canvas {
 impl Canvas {
     fn new(w: usize, h: usize) -> Self {
         Canvas { w, h, px: vec![BG; w * h] }
+    }
+
+    /// Black canvas for line coverage (see `into_mono`).
+    fn blank(w: usize, h: usize) -> Self {
+        Canvas { w, h, px: vec![[0.0; 3]; w * h] }
     }
 
     fn plot(&mut self, x: i32, y: i32, c: [f32; 3], a: f32) {
@@ -99,8 +104,20 @@ impl Canvas {
             .collect();
         Rgba { w: self.w as u32, h: self.h as u32, px }
     }
+
+    /// White lines on a transparent tile, so the viewer can tint them with the theme's ink.
+    fn into_mono(self) -> Rgba {
+        let px = self.px.iter().flat_map(|p| [255, 255, 255, (p[0] * 255.0).round() as u8]).collect();
+        Rgba { w: self.w as u32, h: self.h as u32, px }
+    }
 }
 
+/// True for a line-coverage preview (tinted at draw time); DWG bitmaps are opaque.
+pub fn is_mono(img: &Rgba) -> bool {
+    img.px.chunks(4).any(|p| p[3] < 255)
+}
+
+#[allow(dead_code)]
 fn entity_color(c: [u8; 3]) -> [f32; 3] {
     let mut f = [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0];
     let luma = 0.3 * f[0] + 0.59 * f[1] + 0.11 * f[2];
@@ -116,7 +133,8 @@ fn entity_color(c: [u8; 3]) -> [f32; 3] {
     f
 }
 
-/// Draws the whole drawing fitted into a `size`×`size` tile.
+/// Draws the whole drawing fitted into a `size`×`size` tile: white lines on transparent, so any
+/// theme can show it in its own ink colour.
 pub fn render(d: &Drawing, size: u32) -> Option<Rgba> {
     let (min, max) = bounds(d)?;
     let s = size as f64;
@@ -126,12 +144,12 @@ pub fn render(d: &Drawing, size: u32) -> Option<Rgba> {
     let (ox, oy) = (s * 0.5 - (min.x + max.x) * 0.5 * scale, s * 0.5 + (min.y + max.y) * 0.5 * scale);
     let xf = |p: V2| ((ox + p.x * scale) as f32, (oy - p.y * scale) as f32);
     let width = if size <= SMALL { 1.0 } else { 1.35 };
-    let mut cv = Canvas::new(size as usize, size as usize);
+    let mut cv = Canvas::blank(size as usize, size as usize);
     for e in &d.entities {
         if d.layers.get(e.layer as usize).is_some_and(|l| !l.visible) {
             continue;
         }
-        let c = entity_color(e.color);
+        let c = [1.0f32; 3];
         match &e.prim {
             Prim::Line { a, b } => cv.seg(xf(*a), xf(*b), c, width),
             Prim::Arc { c: ctr, r, a0, a1 } => {
@@ -165,7 +183,7 @@ pub fn render(d: &Drawing, size: u32) -> Option<Rgba> {
             Prim::Point { .. } | Prim::Text(_) => {}
         }
     }
-    Some(cv.into_rgba())
+    Some(cv.into_mono())
 }
 
 /// Extent of the geometry, ignoring text and points (stray labels far from the part would
@@ -419,13 +437,14 @@ struct Job {
 
 enum Slot {
     Waiting(u64),
-    Ready(egui::TextureHandle, u64),
+    Ready(egui::TextureHandle, u64, bool),
     Failed(String),
 }
 
 pub enum Thumb<'a> {
     Loading,
-    Ready(&'a egui::TextureHandle),
+    /// The texture, and whether it is a line preview to tint with the theme's ink.
+    Ready(&'a egui::TextureHandle, bool),
     Failed(&'a str),
 }
 
@@ -477,6 +496,7 @@ impl Thumbs {
             got = true;
             let slot = match r {
                 Ok(img) => {
+                    let mono = is_mono(&img);
                     let ci = egui::ColorImage::from_rgba_unmultiplied([img.w as usize, img.h as usize], &img.px);
                     let opts = egui::TextureOptions {
                         magnification: egui::TextureFilter::Linear,
@@ -484,7 +504,7 @@ impl Thumbs {
                         wrap_mode: egui::TextureWrapMode::ClampToEdge,
                         mipmap_mode: Some(egui::TextureFilter::Linear),
                     };
-                    Slot::Ready(ctx.load_texture(format!("thumb:{}", key.path), ci, opts), self.frame)
+                    Slot::Ready(ctx.load_texture(format!("thumb:{}", key.path), ci, opts), self.frame, mono)
                 }
                 Err(e) => Slot::Failed(e),
             };
@@ -513,7 +533,7 @@ impl Thumbs {
             let mut ages: Vec<(u64, Key)> = self
                 .slots
                 .iter()
-                .filter_map(|(k, s)| if let Slot::Ready(_, f) = s { Some((*f, k.clone())) } else { None })
+                .filter_map(|(k, s)| if let Slot::Ready(_, f, _) = s { Some((*f, k.clone())) } else { None })
                 .collect();
             ages.sort_by_key(|a| a.0);
             for (_, k) in ages.into_iter().take(ready - self.cap * 3 / 4) {
@@ -526,7 +546,7 @@ impl Thumbs {
         let key = Key { path: path.to_string(), large };
         let frame = self.frame;
         match self.slots.get_mut(&key) {
-            Some(Slot::Ready(_, f)) | Some(Slot::Waiting(f)) => *f = frame,
+            Some(Slot::Ready(_, f, _)) | Some(Slot::Waiting(f)) => *f = frame,
             Some(Slot::Failed(_)) => {}
             None => {
                 self.slots.insert(key.clone(), Slot::Waiting(frame));
@@ -536,7 +556,7 @@ impl Thumbs {
             }
         }
         match self.slots.get(&key) {
-            Some(Slot::Ready(t, _)) => Thumb::Ready(t),
+            Some(Slot::Ready(t, _, m)) => Thumb::Ready(t, *m),
             Some(Slot::Failed(e)) => Thumb::Failed(e),
             _ => Thumb::Loading,
         }
@@ -553,9 +573,9 @@ mod tests {
         let d = dxf::parse(include_bytes!("../../../examples/sample-plate.dxf")).unwrap();
         let img = render(&d, SMALL).unwrap();
         assert_eq!((img.w, img.h), (SMALL, SMALL));
-        // Something other than background was drawn.
-        let bg = [0x16u8, 0x1A, 0x1F];
-        let lit = img.px.chunks(4).filter(|p| (p[0] as i32 - bg[0] as i32).abs() > 40).count();
+        // Lines were drawn on a transparent tile.
+        assert!(is_mono(&img));
+        let lit = img.px.chunks(4).filter(|p| p[3] > 100).count();
         assert!(lit > 200, "only {lit} lit pixels");
     }
 

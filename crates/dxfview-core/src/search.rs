@@ -861,10 +861,11 @@ fn badge(p: &egui::Painter, pos: Pos2, dwg: bool) {
 fn thumb_at(p: &egui::Painter, thumbs: &mut Thumbs, it: &Item, rect: Rect, large: bool) {
     p.rect_filled(rect, 6.0, CANVAS());
     match thumbs.get(&it.path, it.size, it.mtime, large) {
-        Thumb::Ready(t) => {
+        Thumb::Ready(t, mono) => {
             let side = rect.width().min(rect.height());
             let r = Rect::from_center_size(rect.center(), Vec2::splat(side));
-            p.add(egui::Shape::image(t.id(), r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE));
+            let tint = if mono { INK() } else { Color32::WHITE };
+            p.add(egui::Shape::image(t.id(), r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), tint));
         }
         Thumb::Loading => {
             let c = rect.center();
