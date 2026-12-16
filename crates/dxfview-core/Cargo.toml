@@ -10,6 +10,10 @@ repository = "https://github.com/sidewinderzz/dxf-viewer"
 eframe = { version = "=0.36.2", default-features = false, features = ["default_fonts", "glow"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-rfd = { version = "0.15", default-features = false }
 sha2 = "0.10"
 png = "0.18"
+
+# Folder picker for "Add a folder…" (Windows only, so host apps on other systems need no
+# extra dialog backend).
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.15", default-features = false }

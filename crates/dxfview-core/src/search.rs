@@ -580,7 +580,7 @@ impl Search {
             }
             ui.separator();
             if ui.button("Add a folder…").clicked()
-                && let Some(dir) = rfd::FileDialog::new().pick_folder()
+                && let Some(dir) = pick_folder()
             {
                 let path = dir.display().to_string();
                 if !self.prefs.roots.iter().any(|r| r.path.eq_ignore_ascii_case(&path)) {
@@ -1123,6 +1123,13 @@ fn thumb_at(p: &egui::Painter, thumbs: &mut Thumbs, it: &Item, rect: Rect, large
 }
 
 /// Paints `s` truncated with an ellipsis to `rows` lines of `max_w`; returns its height.
+fn pick_folder() -> Option<PathBuf> {
+    #[cfg(windows)]
+    return rfd::FileDialog::new().pick_folder();
+    #[cfg(not(windows))]
+    None
+}
+
 /// Simple line picture for files without a drawing preview: a box for STEP models, a code
 /// page for cutting programs.
 fn kind_icon(p: &egui::Painter, rect: Rect, kind: Kind) {
