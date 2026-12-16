@@ -89,6 +89,8 @@ pub struct App {
     show_help: bool,
     logo: Option<egui::TextureHandle>,
     title: String,
+    /// The Nestor picker, only for scripted screenshots.
+    qa_picker: Option<crate::picker::Picker>,
     pub qa: Option<Qa>,
 }
 
@@ -110,6 +112,8 @@ pub struct Qa {
     pub view: Option<String>,
     /// Theme id to show (`--qa-theme cupertino`).
     pub theme: Option<String>,
+    /// Show the Nestor "Add parts" picker over the window (`--qa-picker query`).
+    pub picker: Option<String>,
     frames: u32,
     requested: bool,
     started: Option<Instant>,
@@ -163,6 +167,7 @@ impl App {
             show_help: false,
             logo: Some(logo),
             title: String::new(),
+            qa_picker: None,
             qa: None,
         };
         for p in open {
@@ -825,6 +830,13 @@ impl eframe::App for App {
                 }
                 self.v.qa = Some(viewer::QaView::new(qa.zoom, std::mem::take(&mut qa.picks), qa.hover));
             }
+            if qa.frames == 30
+                && let Some(q) = qa.picker.take()
+            {
+                let mut p = crate::picker::Picker::new(&ctx);
+                p.qa(&ctx, &q, 2);
+                self.qa_picker = Some(p);
+            }
             if qa.show_updates {
                 self.updater.show = true;
             }
@@ -883,6 +895,11 @@ impl eframe::App for App {
             egui::CentralPanel::default().frame(egui::Frame::new().fill(CANVAS())).show(ui, |ui| self.canvas(ui));
         }
         self.dialogs(&ctx);
+        if let Some(p) = &mut self.qa_picker
+            && p.show_modal(&ctx, "Add parts").is_some()
+        {
+            self.qa_picker = None;
+        }
         if let Some(installer) = self.updater.window(&ctx) {
             self.install_update(&ctx, installer);
         }

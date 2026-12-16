@@ -10,6 +10,7 @@ pub mod geom;
 pub mod index;
 pub mod measure;
 pub mod paths;
+pub mod picker;
 pub mod search;
 pub mod send;
 pub mod theme;
