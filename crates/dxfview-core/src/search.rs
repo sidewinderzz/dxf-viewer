@@ -1077,7 +1077,9 @@ fn tick_box(ui: &egui::Ui, p: &egui::Painter, c: Pos2, qty: Option<u32>, id: (&s
     let resp = ui.interact(r.expand(4.0), ui.id().with(id), Sense::click());
     if let Some(q) = qty {
         p.rect_filled(r, 4.0, ACCENT());
-        p.text(r.center(), Align2::CENTER_CENTER, "✓", FontId::proportional(13.0), ON_ACCENT());
+        // drawn, not a glyph: host apps' fonts may not have a check mark
+        let pts = [Pos2::new(r.left() + 4.5, r.center().y + 0.5), Pos2::new(r.left() + 7.8, r.bottom() - 5.0), Pos2::new(r.right() - 4.2, r.top() + 5.0)];
+        p.add(egui::Shape::line(pts.to_vec(), Stroke::new(2.0, ON_ACCENT())));
         if q > 1 {
             p.text(Pos2::new(r.left() - 6.0, c.y), Align2::RIGHT_CENTER, format!("×{q}"), FontId::proportional(12.5), ACCENT_TEXT());
         }
