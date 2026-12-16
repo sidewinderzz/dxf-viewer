@@ -80,13 +80,18 @@ struct Prefs {
     step: bool,
     prog: bool,
     preview_pane: bool,
+    /// Show saved remnants (Documents\Nestor\Remnants). Off by default: they are leftover plate,
+    /// not parts, but someone tracing a part from a remnant can turn them on.
+    remnants: bool,
+    /// Show files in temp folders (other apps' scratch copies). Off by default.
+    temp: bool,
     /// Drive/folder chip selected (None = all locations).
     location: Option<String>,
     roots: Vec<Root>,
 }
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { view: ViewMode::Tiles, sort: Sort::Best, reverse: false, dxf: true, dwg: true, step: true, prog: true, preview_pane: true, location: None, roots: vec![] }
+        Prefs { view: ViewMode::Tiles, sort: Sort::Best, reverse: false, dxf: true, dwg: true, step: true, prog: true, preview_pane: true, remnants: false, temp: false, location: None, roots: vec![] }
     }
 }
 impl Prefs {
@@ -113,13 +118,45 @@ struct Item {
     mtime: i64,
     dwg: bool,
     kind: Kind,
+    place: Place,
 }
+
+/// Folders hidden unless asked for.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Place {
+    Normal,
+    Remnant,
+    Temp,
+}
+
+/// Where a (lower-case) path lives: a Nestor remnant, a temp/recycle folder, or anywhere else.
+fn place_of(lower: &str) -> Place {
+    let p = lower.replace('/', "\\");
+    if p.contains("\\nestor\\remnants\\") {
+        return Place::Remnant;
+    }
+    static TMP: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let tmp = TMP.get_or_init(|| {
+        let t = std::env::temp_dir().display().to_string().to_lowercase().replace('/', "\\");
+        t.trim_end_matches('\\').to_string()
+    });
+    if p.contains("\\appdata\\local\\temp\\")
+        || p.contains("\\$recycle.bin\\")
+        || p.contains("\\windows\\temp\\")
+        || (tmp.len() > 3 && p.starts_with(tmp.as_str()) && p[tmp.len()..].starts_with('\\'))
+    {
+        return Place::Temp;
+    }
+    Place::Normal
+}
+
 impl Item {
     fn new(e: Entry) -> Self {
         let lower = e.path.to_lowercase();
         let name_at = lower.rfind(['\\', '/']).map(|i| i + 1).unwrap_or(0);
         let kind = index::kind_of(&lower).unwrap_or(Kind::Dxf);
-        Item { path: e.path, lower, name_at, size: e.size, mtime: e.mtime, dwg: kind == Kind::Dwg, kind }
+        let place = place_of(&lower);
+        Item { path: e.path, lower, name_at, size: e.size, mtime: e.mtime, dwg: kind == Kind::Dwg, kind, place }
     }
     fn name(&self) -> &str {
         index::file_name(&self.path)
@@ -322,7 +359,13 @@ impl Search {
         let loc = self.prefs.location.as_ref().map(|l| l.to_lowercase());
         let mut hits: Vec<(u32, i32)> = vec![];
         let picker = self.mode == Mode::Picker;
-        self.shown = self.items.iter().filter(|it| picker || it.drawing()).count();
+        let (remnants, temp) = (self.prefs.remnants, self.prefs.temp);
+        let place_ok = |it: &Item| match it.place {
+            Place::Normal => true,
+            Place::Remnant => remnants,
+            Place::Temp => temp,
+        };
+        self.shown = self.items.iter().filter(|it| (picker || it.drawing()) && place_ok(it)).count();
         for (i, it) in self.items.iter().enumerate() {
             let want = match it.kind {
                 Kind::Dxf => self.prefs.dxf,
@@ -330,7 +373,7 @@ impl Search {
                 Kind::Step => picker && self.prefs.step,
                 Kind::Program => picker && self.prefs.prog,
             };
-            if !want {
+            if !want || !place_ok(it) {
                 continue;
             }
             if let Some(l) = &loc
@@ -533,6 +576,14 @@ impl Search {
                 changed = true;
             }
         }
+        if self.items.iter().any(|it| it.place == Place::Remnant)
+            && chip(ui, "Remnants", p.remnants)
+                .on_hover_text("Saved remnants (Documents\\Nestor\\Remnants). Hidden unless you turn this on.")
+                .clicked()
+        {
+            p.remnants = !p.remnants;
+            changed = true;
+        }
         changed
     }
 
@@ -587,6 +638,14 @@ impl Search {
                     self.prefs.roots.push(Root { label: path.clone(), path, enabled: true, custom: true });
                     changed = true;
                 }
+            }
+            ui.separator();
+            if ui
+                .checkbox(&mut self.prefs.temp, "Show files in temp folders")
+                .on_hover_text("Scratch copies other apps leave in AppData\\Local\\Temp. Hidden by default.")
+                .changed()
+            {
+                self.dirty = true;
             }
             let custom: Vec<String> = self.prefs.roots.iter().filter(|r| r.custom).map(|r| r.path.clone()).collect();
             for p in custom {
@@ -1292,6 +1351,15 @@ fn long_date(unix: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remnants_and_temp_files_are_set_apart() {
+        assert_eq!(place_of(r"c:\users\shelb\documents\nestor\remnants\junk.dxf"), Place::Remnant);
+        assert_eq!(place_of(r"c:\users\shelb\appdata\local\temp\claude\x\tray_bent.step"), Place::Temp);
+        assert_eq!(place_of(r"c:\$recycle.bin\s-1\old.dxf"), Place::Temp);
+        assert_eq!(place_of(r"c:\users\shelb\downloads\visor bracket.dxf"), Place::Normal);
+        assert_eq!(place_of(r"c:\users\shelb\documents\nestor\jobs\remnants plan.dxf"), Place::Normal);
+    }
 
     #[test]
     fn number_formatting() {
