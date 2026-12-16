@@ -13,4 +13,5 @@ pub mod paths;
 pub mod search;
 pub mod send;
 pub mod theme;
+pub mod viewer;
 pub mod thumbs;

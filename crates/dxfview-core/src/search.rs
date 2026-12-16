@@ -339,11 +339,11 @@ impl Search {
                 .default_size(330.0)
                 .size_range(240.0..=560.0)
                 .resizable(true)
-                .frame(egui::Frame::new().fill(PANEL).inner_margin(12))
+                .frame(egui::Frame::new().fill(PANEL()).inner_margin(12))
                 .show(ui, |ui| self.preview_pane(ui, &mut open));
         }
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(CANVAS).inner_margin(egui::Margin { left: 10, right: 4, top: 6, bottom: 0 }))
+            .frame(egui::Frame::new().fill(CANVAS()).inner_margin(egui::Margin { left: 10, right: 4, top: 6, bottom: 0 }))
             .show(ui, |ui| self.results_ui(ui, &mut open));
         if self.prefs != self.saved_prefs {
             self.prefs.save();
@@ -353,7 +353,7 @@ impl Search {
     }
 
     fn toolbar(&mut self, ui: &mut egui::Ui, open: &mut Option<PathBuf>) {
-        egui::Panel::top("search-bar").frame(egui::Frame::new().fill(PANEL).inner_margin(egui::Margin::symmetric(12, 10))).show(ui, |ui| {
+        egui::Panel::top("search-bar").frame(egui::Frame::new().fill(PANEL()).inner_margin(egui::Margin::symmetric(12, 10))).show(ui, |ui| {
             ui.horizontal(|ui| {
                 let te = egui::TextEdit::singleline(&mut self.query)
                     .id_salt("search-query")
@@ -386,7 +386,7 @@ impl Search {
                     self.focus = true;
                 }
                 let n = self.results.len();
-                ui.label(RichText::new(format!("{} drawing{}", thousands(n as u64), if n == 1 { "" } else { "s" })).color(TEXT_DIM));
+                ui.label(RichText::new(format!("{} drawing{}", thousands(n as u64), if n == 1 { "" } else { "s" })).color(TEXT_DIM()));
             });
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
@@ -419,7 +419,7 @@ impl Search {
                     self.dirty = true;
                 }
                 ui.add_space(8.0);
-                ui.label(RichText::new("Sort").color(TEXT_DIM));
+                ui.label(RichText::new("Sort").color(TEXT_DIM()));
                 let before = (self.prefs.sort, self.prefs.reverse);
                 egui::ComboBox::from_id_salt("search-sort").width(120.0).selected_text(self.prefs.sort.label()).show_ui(ui, |ui| {
                     for s in [Sort::Best, Sort::Name, Sort::Modified, Sort::Size, Sort::Folder] {
@@ -433,7 +433,7 @@ impl Search {
                     self.dirty = true;
                 }
                 ui.add_space(8.0);
-                ui.label(RichText::new("View").color(TEXT_DIM));
+                ui.label(RichText::new("View").color(TEXT_DIM()));
                 for v in ViewMode::ALL {
                     if chip(ui, v.label(), self.prefs.view == v).clicked() {
                         self.prefs.view = v;
@@ -449,7 +449,7 @@ impl Search {
 
     fn status(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        egui::Panel::bottom("search-status").exact_size(34.0).frame(egui::Frame::new().fill(PANEL_DARK).inner_margin(egui::Margin::symmetric(10, 4))).show(ui, |ui| {
+        egui::Panel::bottom("search-status").exact_size(34.0).frame(egui::Frame::new().fill(PANEL_DARK()).inner_margin(egui::Margin::symmetric(10, 4))).show(ui, |ui| {
             ui.horizontal_centered(|ui| {
                 let names: Vec<&str> = self.prefs.roots.iter().filter(|r| r.enabled).map(|r| r.label.as_str()).collect();
                 if let Some(scan) = &self.scan {
@@ -470,7 +470,7 @@ impl Search {
                             self.scan_ms as f64 / 1000.0,
                             ago(self.scanned_at)
                         ))
-                        .color(TEXT_DIM),
+                        .color(TEXT_DIM()),
                     );
                     if ui.small_button("Rescan").on_hover_text("Look for new, moved and deleted drawings now").clicked() {
                         self.rescan(&ctx);
@@ -511,7 +511,7 @@ impl Search {
                     if let Some((m, t)) = &self.toast
                         && t.elapsed().as_secs() < 3
                     {
-                        ui.label(RichText::new(m).color(ACCENT));
+                        ui.label(RichText::new(m).color(ACCENT()));
                         ctx.request_repaint_after(std::time::Duration::from_millis(500));
                     }
                 });
@@ -525,14 +525,14 @@ impl Search {
         let idx = selected.or(self.hovered).filter(|i| (*i as usize) < self.items.len());
         let Some(i) = idx else {
             ui.add_space(20.0);
-            ui.label(RichText::new("Preview").strong().color(ACCENT));
+            ui.label(RichText::new("Preview").strong().color(ACCENT()));
             ui.add_space(6.0);
             ui.label(
                 RichText::new(
                     "Click a drawing to show it here. Double-click it (or press Enter) to open it with the measuring tools. \
                      Right-click for Show in folder, Open with, Copy path and more. Up and Down arrows move through the list.",
                 )
-                .color(TEXT_DIM),
+                .color(TEXT_DIM()),
             );
             return;
         };
@@ -541,12 +541,12 @@ impl Search {
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(w), Sense::hover());
         thumb_at(ui.painter(), &mut self.thumbs, it, rect, true);
         if selected.is_none() {
-            ui.painter().text(rect.left_top() + Vec2::new(8.0, 8.0), Align2::LEFT_TOP, "Hover preview · click to keep", FontId::proportional(11.0), TEXT_DIM);
+            ui.painter().text(rect.left_top() + Vec2::new(8.0, 8.0), Align2::LEFT_TOP, "Hover preview · click to keep", FontId::proportional(11.0), TEXT_DIM());
         }
         ui.add_space(10.0);
-        let big = egui::Button::new(RichText::new("Open and measure").size(17.0).strong().color(Color32::WHITE))
-            .fill(ACCENT.gamma_multiply(0.85))
-            .stroke(Stroke::new(1.0, ACCENT))
+        let big = egui::Button::new(RichText::new("Open and measure").size(17.0).strong().color(ON_ACCENT()))
+            .fill(ACCENT())
+            .stroke(Stroke::new(1.0, ACCENT()))
             .corner_radius(8.0);
         if ui
             .add_sized([w, 44.0], big)
@@ -557,16 +557,16 @@ impl Search {
         }
         ui.add_space(10.0);
         ui.label(RichText::new(it.name()).strong().size(15.0));
-        ui.label(RichText::new(it.folder()).color(TEXT_DIM));
+        ui.label(RichText::new(it.folder()).color(TEXT_DIM()));
         ui.add_space(6.0);
         egui::Grid::new("preview-info").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
-            ui.label(RichText::new("Modified").color(TEXT_DIM));
+            ui.label(RichText::new("Modified").color(TEXT_DIM()));
             ui.label(long_date(it.mtime));
             ui.end_row();
-            ui.label(RichText::new("Size").color(TEXT_DIM));
+            ui.label(RichText::new("Size").color(TEXT_DIM()));
             ui.label(human_size(it.size));
             ui.end_row();
-            ui.label(RichText::new("Type").color(TEXT_DIM));
+            ui.label(RichText::new("Type").color(TEXT_DIM()));
             ui.label(if it.dwg { "DWG drawing" } else { "DXF drawing" });
             ui.end_row();
         });
@@ -608,7 +608,7 @@ impl Search {
             } else {
                 format!("No drawings match \u{201c}{}\u{201d}.", self.query.trim())
             };
-            ui.centered_and_justified(|ui| ui.label(RichText::new(msg).size(16.0).color(TEXT_DIM)));
+            ui.centered_and_justified(|ui| ui.label(RichText::new(msg).size(16.0).color(TEXT_DIM())));
             return;
         }
 
@@ -688,10 +688,10 @@ impl Search {
                         let p = ui.painter();
                         let is_sel = sel_path.as_deref() == Some(it.path.as_str());
                         if is_sel {
-                            p.rect_filled(rect, 6.0, ACCENT.gamma_multiply(0.22));
-                            p.rect_stroke(rect, 6.0, Stroke::new(1.0, ACCENT), egui::StrokeKind::Inside);
+                            p.rect_filled(rect, 6.0, ACCENT().gamma_multiply(0.22));
+                            p.rect_stroke(rect, 6.0, Stroke::new(1.0, ACCENT()), egui::StrokeKind::Inside);
                         } else if resp.hovered() {
-                            p.rect_filled(rect, 8.0, SURFACE);
+                            p.rect_filled(rect, 8.0, SURFACE());
                         }
                         if resp.hovered() {
                             *hovered = Some(i);
@@ -700,11 +700,11 @@ impl Search {
                         thumb_at(p, thumbs, it, t, false);
                         let cols = detail_cols(rect);
                         let x = t.max.x + 12.0;
-                        text(p, Pos2::new(x, rect.top() + 9.0), it.stem(), 14.5, TEXT, cols.0 - x - 8.0, 1);
-                        text(p, Pos2::new(x, rect.top() + 30.0), it.folder(), 12.0, TEXT_DIM, cols.0 - x - 8.0, 1);
+                        text(p, Pos2::new(x, rect.top() + 9.0), it.stem(), 14.5, TEXT(), cols.0 - x - 8.0, 1);
+                        text(p, Pos2::new(x, rect.top() + 30.0), it.folder(), 12.0, TEXT_DIM(), cols.0 - x - 8.0, 1);
                         let mid = rect.center().y;
-                        p.text(Pos2::new(cols.0, mid), Align2::LEFT_CENTER, short_date(it.mtime), FontId::proportional(13.0), TEXT_SOFT);
-                        p.text(Pos2::new(cols.2, mid), Align2::RIGHT_CENTER, human_size(it.size), FontId::proportional(13.0), TEXT_SOFT);
+                        p.text(Pos2::new(cols.0, mid), Align2::LEFT_CENTER, short_date(it.mtime), FontId::proportional(13.0), TEXT_SOFT());
+                        p.text(Pos2::new(cols.2, mid), Align2::RIGHT_CENTER, human_size(it.size), FontId::proportional(13.0), TEXT_SOFT());
                         badge(p, Pos2::new(cols.2 + 14.0, mid - 9.0), it.dwg);
                         item_menu(&resp, i, &it.path, &mut actions, &mut pick);
                     }
@@ -728,17 +728,17 @@ impl Search {
                                 let hov = resp.hovered();
                                 let is_sel = sel_path.as_deref() == Some(it.path.as_str());
                                 let fill = if is_sel {
-                                    SELECT_FILL
+                                    SELECT_FILL()
                                 } else if hov {
-                                    SURFACE_HI
+                                    SURFACE_HI()
                                 } else {
-                                    SURFACE
+                                    SURFACE()
                                 };
                                 p.rect_filled(rect, 8.0, fill);
                                 if is_sel {
-                                    p.rect_stroke(rect, 8.0, Stroke::new(2.0, ACCENT), egui::StrokeKind::Inside);
+                                    p.rect_stroke(rect, 8.0, Stroke::new(2.0, ACCENT()), egui::StrokeKind::Inside);
                                 } else if hov {
-                                    p.rect_stroke(rect, 8.0, Stroke::new(1.0, ACCENT.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+                                    p.rect_stroke(rect, 8.0, Stroke::new(1.0, ACCENT().gamma_multiply(0.6)), egui::StrokeKind::Inside);
                                 }
                                 if hov {
                                     *hovered = Some(i);
@@ -748,21 +748,21 @@ impl Search {
                                     thumb_at(p, thumbs, it, t, true);
                                     let x = t.max.x + 12.0;
                                     let tw = rect.max.x - x - 10.0;
-                                    let h = text(p, Pos2::new(x, rect.top() + 12.0), it.stem(), 14.5, TEXT, tw, 2);
-                                    text(p, Pos2::new(x, rect.top() + 16.0 + h), it.folder(), 12.0, TEXT_DIM, tw, 2);
+                                    let h = text(p, Pos2::new(x, rect.top() + 12.0), it.stem(), 14.5, TEXT(), tw, 2);
+                                    text(p, Pos2::new(x, rect.top() + 16.0 + h), it.folder(), 12.0, TEXT_DIM(), tw, 2);
                                     p.text(
                                         Pos2::new(x, rect.bottom() - 12.0),
                                         Align2::LEFT_BOTTOM,
                                         format!("{} · {}", short_date(it.mtime), human_size(it.size)),
                                         FontId::proportional(12.0),
-                                        TEXT_DIM,
+                                        TEXT_DIM(),
                                     );
                                     badge(p, Pos2::new(rect.right() - 46.0, rect.bottom() - 30.0), it.dwg);
                                 } else {
                                     let side = cell_w - 16.0;
                                     let t = Rect::from_min_size(rect.min + Vec2::splat(8.0), Vec2::new(side, (cell_h - 60.0).min(side)));
                                     thumb_at(p, thumbs, it, t, true);
-                                    text(p, Pos2::new(rect.left() + 10.0, t.max.y + 8.0), it.stem(), 13.5, TEXT, cell_w - 20.0, 2);
+                                    text(p, Pos2::new(rect.left() + 10.0, t.max.y + 8.0), it.stem(), 13.5, TEXT(), cell_w - 20.0, 2);
                                     badge(p, Pos2::new(t.max.x - 40.0, t.min.y + 6.0), it.dwg);
                                 }
                                 item_menu(&resp, i, &it.path, &mut actions, &mut pick);
@@ -819,7 +819,7 @@ fn header(ui: &mut egui::Ui, prefs: &mut Prefs) {
         let resp = ui.interact(r, ui.id().with(label), Sense::click());
         let on = prefs.sort == sort;
         let arrow = if on { if prefs.reverse { "  ^" } else { "  v" } } else { "" };
-        let color = if on || resp.hovered() { TEXT } else { TEXT_DIM };
+        let color = if on || resp.hovered() { TEXT() } else { TEXT_DIM() };
         let align = if sort == Sort::Size { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER };
         let pos = if sort == Sort::Size { Pos2::new(r.right(), r.center().y) } else { Pos2::new(r.left(), r.center().y) };
         ui.painter().text(pos, align, format!("{label}{arrow}"), FontId::proportional(12.5), color);
@@ -835,14 +835,14 @@ fn header(ui: &mut egui::Ui, prefs: &mut Prefs) {
     col(ui, Rect::from_x_y_ranges(rect.left() + 66.0..=cols.0 - 10.0, rect.y_range()), "Name", Sort::Name);
     col(ui, Rect::from_x_y_ranges(cols.0..=cols.1 - 10.0, rect.y_range()), "Date modified", Sort::Modified);
     col(ui, Rect::from_x_y_ranges(cols.1..=cols.2, rect.y_range()), "Size", Sort::Size);
-    ui.painter().hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, BORDER));
+    ui.painter().hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, BORDER()));
 }
 
 fn chip(ui: &mut egui::Ui, label: &str, on: bool) -> egui::Response {
-    let text = RichText::new(label).size(13.0).color(if on { Color32::WHITE } else { TEXT_SOFT });
+    let text = RichText::new(label).size(13.0).color(if on { TEXT() } else { TEXT_SOFT() });
     let b = egui::Button::new(text)
-        .fill(if on { SELECT_FILL } else { Color32::TRANSPARENT })
-        .stroke(Stroke::new(1.0, if on { ACCENT } else { BORDER_HI }))
+        .fill(if on { SELECT_FILL() } else { Color32::TRANSPARENT })
+        .stroke(Stroke::new(1.0, if on { ACCENT() } else { BORDER_HI() }))
         .corner_radius(12.0)
         .min_size(Vec2::new(0.0, 24.0));
     ui.add(b)
@@ -854,12 +854,12 @@ fn badge(p: &egui::Painter, pos: Pos2, dwg: bool) {
         return;
     }
     let r = Rect::from_min_size(pos, Vec2::new(36.0, 18.0));
-    p.rect_filled(r, 4.0, DWG);
+    p.rect_filled(r, 4.0, DWG());
     p.text(r.center(), Align2::CENTER_CENTER, "DWG", FontId::proportional(11.0), Color32::WHITE);
 }
 
 fn thumb_at(p: &egui::Painter, thumbs: &mut Thumbs, it: &Item, rect: Rect, large: bool) {
-    p.rect_filled(rect, 6.0, CANVAS);
+    p.rect_filled(rect, 6.0, CANVAS());
     match thumbs.get(&it.path, it.size, it.mtime, large) {
         Thumb::Ready(t) => {
             let side = rect.width().min(rect.height());
@@ -868,20 +868,20 @@ fn thumb_at(p: &egui::Painter, thumbs: &mut Thumbs, it: &Item, rect: Rect, large
         }
         Thumb::Loading => {
             let c = rect.center();
-            p.circle_stroke(c, (rect.width().min(rect.height()) * 0.12).min(14.0), Stroke::new(1.5, BORDER_HI));
+            p.circle_stroke(c, (rect.width().min(rect.height()) * 0.12).min(14.0), Stroke::new(1.5, BORDER_HI()));
         }
         Thumb::Failed(why) => {
             let s = (rect.width().min(rect.height()) * 0.5).min(70.0);
             let r = Rect::from_center_size(rect.center(), Vec2::new(s * 0.78, s));
-            p.rect_stroke(r, 3.0, Stroke::new(1.5, BORDER_HI), egui::StrokeKind::Middle);
-            p.text(r.center(), Align2::CENTER_CENTER, if it.dwg { "DWG" } else { "?" }, FontId::proportional((s * 0.28).max(10.0)), TEXT_FAINT);
+            p.rect_stroke(r, 3.0, Stroke::new(1.5, BORDER_HI()), egui::StrokeKind::Middle);
+            p.text(r.center(), Align2::CENTER_CENTER, if it.dwg { "DWG" } else { "?" }, FontId::proportional((s * 0.28).max(10.0)), TEXT_FAINT());
             if large && rect.height() > 120.0 {
                 p.text(
                     Pos2::new(rect.center().x, r.bottom() + 6.0),
                     Align2::CENTER_TOP,
                     why,
                     FontId::proportional(11.0),
-                    TEXT_FAINT,
+                    TEXT_FAINT(),
                 );
             }
         }
