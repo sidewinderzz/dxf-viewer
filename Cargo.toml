@@ -1,13 +1,17 @@
 [package]
 name = "dxf-viewer"
-version = "0.2.8"
+version = "0.2.9"
 edition = "2024"
 description = "Fast DXF/DWG viewer with Fusion-style measuring"
 license = "MIT"
 repository = "https://github.com/sidewinderzz/dxf-viewer"
 build = "build.rs"
 
+[workspace]
+members = ["crates/dxfview-core"]
+
 [dependencies]
+dxfview-core = { path = "crates/dxfview-core" }
 eframe = { version = "=0.36.2", default-features = false, features = ["default_fonts", "glow"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

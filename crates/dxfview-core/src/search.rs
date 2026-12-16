@@ -1,11 +1,12 @@
 //! Search tab: instant search over every DXF/DWG on the computer (see `index`), with part
-//! previews in every view (see `thumbs`). Clicking a file opens it in the viewer.
+//! previews in every view (see `thumbs`). Clicking a file opens it in the viewer. The same view,
+//! in `Mode::Picker`, is the file list of Nestor's "Add parts" picker (see `picker`).
 
-use crate::index::{self, Entry, Root, Scan};
+use crate::index::{self, Entry, Kind, Root, Scan};
 use crate::theme::*;
 use crate::fileops::FileAct;
 use crate::thumbs::{self, Thumb, Thumbs};
-use crate::update::data_dir;
+use crate::paths::data_dir;
 use eframe::egui::{
     self, Align2, Color32, FontId, Key, Pos2, Rect, RichText, Sense, Stroke, Vec2,
     text::{LayoutJob, TextFormat, TextWrapping},
@@ -15,6 +16,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Instant;
+
+/// Who the search is for: DXF Viewer's own Search tab, or a Nestor app's "Add parts" picker
+/// (more file types, tick boxes and quantities, its own saved view settings).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mode {
+    Viewer,
+    Picker,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Debug)]
 pub enum ViewMode {
@@ -67,27 +76,35 @@ struct Prefs {
     reverse: bool,
     dxf: bool,
     dwg: bool,
+    /// STEP models and cutting programs (picker only).
+    step: bool,
+    prog: bool,
     preview_pane: bool,
+    /// Show saved remnants (Documents\Nestor\Remnants). Off by default: they are leftover plate,
+    /// not parts, but someone tracing a part from a remnant can turn them on.
+    remnants: bool,
+    /// Show files in temp folders (other apps' scratch copies). Off by default.
+    temp: bool,
     /// Drive/folder chip selected (None = all locations).
     location: Option<String>,
     roots: Vec<Root>,
 }
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { view: ViewMode::Tiles, sort: Sort::Best, reverse: false, dxf: true, dwg: true, preview_pane: true, location: None, roots: vec![] }
+        Prefs { view: ViewMode::Tiles, sort: Sort::Best, reverse: false, dxf: true, dwg: true, step: true, prog: true, preview_pane: true, remnants: false, temp: false, location: None, roots: vec![] }
     }
 }
 impl Prefs {
-    fn path() -> PathBuf {
-        data_dir().join("search.json")
+    fn file(mode: Mode) -> PathBuf {
+        data_dir().join(if mode == Mode::Picker { "picker.json" } else { "search.json" })
     }
-    fn load() -> Self {
-        std::fs::read(Self::path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    fn load(mode: Mode) -> Self {
+        std::fs::read(Self::file(mode)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
     }
-    fn save(&self) {
+    fn save(&self, mode: Mode) {
         let _ = std::fs::create_dir_all(data_dir());
         if let Ok(b) = serde_json::to_vec_pretty(self) {
-            let _ = std::fs::write(Self::path(), b);
+            let _ = std::fs::write(Self::file(mode), b);
         }
     }
 }
@@ -100,20 +117,57 @@ struct Item {
     size: u64,
     mtime: i64,
     dwg: bool,
+    kind: Kind,
+    place: Place,
 }
+
+/// Folders hidden unless asked for.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Place {
+    Normal,
+    Remnant,
+    Temp,
+}
+
+/// Where a (lower-case) path lives: a Nestor remnant, a temp/recycle folder, or anywhere else.
+fn place_of(lower: &str) -> Place {
+    let p = lower.replace('/', "\\");
+    if p.contains("\\nestor\\remnants\\") {
+        return Place::Remnant;
+    }
+    static TMP: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let tmp = TMP.get_or_init(|| {
+        let t = std::env::temp_dir().display().to_string().to_lowercase().replace('/', "\\");
+        t.trim_end_matches('\\').to_string()
+    });
+    if p.contains("\\appdata\\local\\temp\\")
+        || p.contains("\\$recycle.bin\\")
+        || p.contains("\\windows\\temp\\")
+        || (tmp.len() > 3 && p.starts_with(tmp.as_str()) && p[tmp.len()..].starts_with('\\'))
+    {
+        return Place::Temp;
+    }
+    Place::Normal
+}
+
 impl Item {
     fn new(e: Entry) -> Self {
         let lower = e.path.to_lowercase();
         let name_at = lower.rfind(['\\', '/']).map(|i| i + 1).unwrap_or(0);
-        let dwg = lower.ends_with(".dwg");
-        Item { path: e.path, lower, name_at, size: e.size, mtime: e.mtime, dwg }
+        let kind = index::kind_of(&lower).unwrap_or(Kind::Dxf);
+        let place = place_of(&lower);
+        Item { path: e.path, lower, name_at, size: e.size, mtime: e.mtime, dwg: kind == Kind::Dwg, kind, place }
     }
     fn name(&self) -> &str {
         index::file_name(&self.path)
     }
     fn stem(&self) -> &str {
         let n = self.name();
-        if n.len() > 4 { &n[..n.len() - 4] } else { n }
+        n.rsplit_once('.').map(|(s, _)| s).filter(|s| !s.is_empty()).unwrap_or(n)
+    }
+    /// Can be measured (and previewed as a drawing).
+    fn drawing(&self) -> bool {
+        matches!(self.kind, Kind::Dxf | Kind::Dwg)
     }
     fn folder(&self) -> &str {
         index::parent(&self.path)
@@ -121,6 +175,7 @@ impl Item {
 }
 
 pub struct Search {
+    mode: Mode,
     prefs: Prefs,
     saved_prefs: Prefs,
     items: Vec<Item>,
@@ -143,13 +198,30 @@ pub struct Search {
     focus: bool,
     scroll_top: bool,
     toast: Option<(String, Instant)>,
+    /// Files of the kinds this mode shows (for the status line).
+    shown: usize,
+    /// Picker: ticked files and their quantities, in the order they were ticked.
+    pub(crate) ticked: Vec<(String, u32)>,
+    /// Picker: "Measure" was clicked for this file.
+    pub(crate) measure_request: Option<String>,
 }
 
 impl Search {
     /// scan_now: refresh the index right away (skipped when the app was opened on a file, so a
     /// double-click opens the drawing without competing with a disk scan).
     pub fn new(ctx: &egui::Context, scan_now: bool) -> Self {
-        let mut prefs = Prefs::load();
+        Self::build(ctx, scan_now, Mode::Viewer)
+    }
+
+    /// The file list of the "Add parts" picker (shares the index and previews with DXF Viewer).
+    pub fn picker(ctx: &egui::Context) -> Self {
+        let mut s = Self::build(ctx, false, Mode::Picker);
+        s.refresh_if_older(ctx, 120);
+        s
+    }
+
+    fn build(ctx: &egui::Context, scan_now: bool, mode: Mode) -> Self {
+        let mut prefs = Prefs::load(mode);
         prefs.roots = index::merge_roots(&prefs.roots);
         if let Some(l) = &prefs.location
             && !prefs.roots.iter().any(|r| r.enabled && &r.path == l)
@@ -159,6 +231,7 @@ impl Search {
         let saved = index::load().unwrap_or_default();
         let items: Vec<Item> = saved.entries.iter().map(|(p, s, m)| Item::new(Entry { path: p.clone(), size: *s, mtime: *m })).collect();
         let mut s = Search {
+            mode,
             saved_prefs: prefs.clone(),
             prefs,
             items,
@@ -179,6 +252,9 @@ impl Search {
             focus: true,
             scroll_top: false,
             toast: None,
+            shown: 0,
+            ticked: vec![],
+            measure_request: None,
         };
         // The saved index shows instantly; a background rescan refreshes it.
         if scan_now {
@@ -205,6 +281,16 @@ impl Search {
     /// QA screenshots: show the top result in the preview pane.
     pub fn qa_preview_first(&mut self) {
         self.selected = self.results.first().map(|&i| self.items[i as usize].path.clone());
+    }
+
+    /// QA screenshots (picker): tick the first `n` results, the first one twice over.
+    pub fn qa_tick_first(&mut self, n: usize) {
+        if self.dirty {
+            self.refilter();
+            self.dirty = false;
+        }
+        self.ticked = self.results.iter().take(n).enumerate().map(|(k, &i)| (self.items[i as usize].path.clone(), if k == 0 { 3 } else { 1 })).collect();
+        self.selected = self.ticked.first().map(|t| t.0.clone());
     }
 
     /// Starts a background rescan unless one is running.
@@ -272,8 +358,22 @@ impl Search {
         let terms: Vec<String> = self.query.to_lowercase().split_whitespace().map(|t| t.replace('/', "\\")).collect();
         let loc = self.prefs.location.as_ref().map(|l| l.to_lowercase());
         let mut hits: Vec<(u32, i32)> = vec![];
+        let picker = self.mode == Mode::Picker;
+        let (remnants, temp) = (self.prefs.remnants, self.prefs.temp);
+        let place_ok = |it: &Item| match it.place {
+            Place::Normal => true,
+            Place::Remnant => remnants,
+            Place::Temp => temp,
+        };
+        self.shown = self.items.iter().filter(|it| (picker || it.drawing()) && place_ok(it)).count();
         for (i, it) in self.items.iter().enumerate() {
-            if (it.dwg && !self.prefs.dwg) || (!it.dwg && !self.prefs.dxf) {
+            let want = match it.kind {
+                Kind::Dxf => self.prefs.dxf,
+                Kind::Dwg => self.prefs.dwg,
+                Kind::Step => picker && self.prefs.step,
+                Kind::Program => picker && self.prefs.prog,
+            };
+            if !want || !place_ok(it) {
                 continue;
             }
             if let Some(l) = &loc
@@ -333,31 +433,37 @@ impl Search {
         }
         let mut open = None;
         self.toolbar(ui, &mut open);
-        self.status(ui);
+        if self.mode == Mode::Viewer {
+            self.status(ui);
+        }
         if self.prefs.preview_pane {
             egui::Panel::right("search-preview")
                 .default_size(330.0)
                 .size_range(240.0..=560.0)
                 .resizable(true)
-                .frame(egui::Frame::new().fill(PANEL).inner_margin(12))
+                .frame(egui::Frame::new().fill(PANEL()).inner_margin(12))
                 .show(ui, |ui| self.preview_pane(ui, &mut open));
         }
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(CANVAS).inner_margin(egui::Margin { left: 10, right: 4, top: 6, bottom: 0 }))
+            .frame(egui::Frame::new().fill(CANVAS()).inner_margin(egui::Margin { left: 10, right: 4, top: 6, bottom: 0 }))
             .show(ui, |ui| self.results_ui(ui, &mut open));
         if self.prefs != self.saved_prefs {
-            self.prefs.save();
+            self.prefs.save(self.mode);
             self.saved_prefs = self.prefs.clone();
         }
         open
     }
 
     fn toolbar(&mut self, ui: &mut egui::Ui, open: &mut Option<PathBuf>) {
-        egui::Panel::top("search-bar").frame(egui::Frame::new().fill(PANEL).inner_margin(egui::Margin::symmetric(12, 10))).show(ui, |ui| {
+        egui::Panel::top("search-bar").frame(egui::Frame::new().fill(PANEL()).inner_margin(egui::Margin::symmetric(12, 10))).show(ui, |ui| {
             ui.horizontal(|ui| {
                 let te = egui::TextEdit::singleline(&mut self.query)
                     .id_salt("search-query")
-                    .hint_text("Search DXF and DWG files: part number, name or folder")
+                    .hint_text(if self.mode == Mode::Picker {
+                        "Search parts: part number, name or folder"
+                    } else {
+                        "Search DXF and DWG files: part number, name or folder"
+                    })
                     .desired_width((ui.available_width() - 260.0).clamp(240.0, 640.0))
                     .font(FontId::proportional(16.0))
                     .margin(Vec2::new(10.0, 7.0));
@@ -386,7 +492,8 @@ impl Search {
                     self.focus = true;
                 }
                 let n = self.results.len();
-                ui.label(RichText::new(format!("{} drawing{}", thousands(n as u64), if n == 1 { "" } else { "s" })).color(TEXT_DIM));
+                let what = if self.mode == Mode::Picker { "file" } else { "drawing" };
+                ui.label(RichText::new(format!("{} {what}{}", thousands(n as u64), if n == 1 { "" } else { "s" })).color(TEXT_DIM()));
             });
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
@@ -404,22 +511,11 @@ impl Search {
                     }
                 }
                 ui.add_space(8.0);
-                if chip(ui, "DXF", self.prefs.dxf).clicked() {
-                    self.prefs.dxf = !self.prefs.dxf;
-                    if !self.prefs.dxf && !self.prefs.dwg {
-                        self.prefs.dwg = true;
-                    }
-                    self.dirty = true;
-                }
-                if chip(ui, "DWG", self.prefs.dwg).clicked() {
-                    self.prefs.dwg = !self.prefs.dwg;
-                    if !self.prefs.dxf && !self.prefs.dwg {
-                        self.prefs.dxf = true;
-                    }
+                if self.type_chips(ui) {
                     self.dirty = true;
                 }
                 ui.add_space(8.0);
-                ui.label(RichText::new("Sort").color(TEXT_DIM));
+                ui.label(RichText::new("Sort").color(TEXT_DIM()));
                 let before = (self.prefs.sort, self.prefs.reverse);
                 egui::ComboBox::from_id_salt("search-sort").width(120.0).selected_text(self.prefs.sort.label()).show_ui(ui, |ui| {
                     for s in [Sort::Best, Sort::Name, Sort::Modified, Sort::Size, Sort::Folder] {
@@ -433,7 +529,7 @@ impl Search {
                     self.dirty = true;
                 }
                 ui.add_space(8.0);
-                ui.label(RichText::new("View").color(TEXT_DIM));
+                ui.label(RichText::new("View").color(TEXT_DIM()));
                 for v in ViewMode::ALL {
                     if chip(ui, v.label(), self.prefs.view == v).clicked() {
                         self.prefs.view = v;
@@ -448,75 +544,159 @@ impl Search {
     }
 
     fn status(&mut self, ui: &mut egui::Ui) {
-        let ctx = ui.ctx().clone();
-        egui::Panel::bottom("search-status").exact_size(34.0).frame(egui::Frame::new().fill(PANEL_DARK).inner_margin(egui::Margin::symmetric(10, 4))).show(ui, |ui| {
+        egui::Panel::bottom("search-status").exact_size(34.0).frame(egui::Frame::new().fill(PANEL_DARK()).inner_margin(egui::Margin::symmetric(10, 4))).show(ui, |ui| {
             ui.horizontal_centered(|ui| {
-                let names: Vec<&str> = self.prefs.roots.iter().filter(|r| r.enabled).map(|r| r.label.as_str()).collect();
-                if let Some(scan) = &self.scan {
-                    ui.spinner();
-                    ui.label(format!(
-                        "Scanning {}: {} files checked, {} drawings found",
-                        names.join(", "),
-                        thousands(scan.files.load(Ordering::Relaxed)),
-                        thousands(scan.found_count.load(Ordering::Relaxed))
-                    ));
-                } else if self.scanned_at > 0 {
-                    ui.label(
-                        RichText::new(format!(
-                            "{} drawings on {} · {} files checked in {:.1} s · updated {}",
-                            thousands(self.items.len() as u64),
-                            names.join(", "),
-                            thousands(self.files),
-                            self.scan_ms as f64 / 1000.0,
-                            ago(self.scanned_at)
-                        ))
-                        .color(TEXT_DIM),
-                    );
-                    if ui.small_button("Rescan").on_hover_text("Look for new, moved and deleted drawings now").clicked() {
-                        self.rescan(&ctx);
-                    }
-                }
+                self.scan_status(ui, false);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let mut changed = false;
-                    ui.menu_button("Locations…", |ui| {
-                        ui.label(RichText::new("Search these drives and folders").strong());
-                        for r in &mut self.prefs.roots {
-                            changed |= ui.checkbox(&mut r.enabled, &r.label).changed();
-                        }
-                        ui.separator();
-                        if ui.button("Add a folder…").clicked()
-                            && let Some(dir) = rfd::FileDialog::new().pick_folder()
-                        {
-                            let path = dir.display().to_string();
-                            if !self.prefs.roots.iter().any(|r| r.path.eq_ignore_ascii_case(&path)) {
-                                self.prefs.roots.push(Root { label: path.clone(), path, enabled: true, custom: true });
-                                changed = true;
-                            }
-                        }
-                        let custom: Vec<String> = self.prefs.roots.iter().filter(|r| r.custom).map(|r| r.path.clone()).collect();
-                        for p in custom {
-                            if ui.button(format!("Remove {p}")).clicked() {
-                                self.prefs.roots.retain(|r| r.path != p);
-                                changed = true;
-                            }
-                        }
-                    });
-                    if changed {
-                        if let Some(s) = self.scan.take() {
-                            s.cancel.store(true, Ordering::Relaxed);
-                        }
-                        self.prefs.location = None;
-                        self.rescan(&ctx);
-                    }
-                    if let Some((m, t)) = &self.toast
-                        && t.elapsed().as_secs() < 3
-                    {
-                        ui.label(RichText::new(m).color(ACCENT));
-                        ctx.request_repaint_after(std::time::Duration::from_millis(500));
-                    }
+                    self.locations_menu(ui);
+                    self.toast_label(ui);
                 });
             });
         });
+    }
+
+    /// Type chips (DXF, DWG, and in the picker STEP and programs). At least one stays on.
+    /// Returns true when the filter changed.
+    fn type_chips(&mut self, ui: &mut egui::Ui) -> bool {
+        let picker = self.mode == Mode::Picker;
+        if picker {
+            ui.label(RichText::new("Type").color(TEXT_DIM()));
+        }
+        let mut changed = false;
+        let p = &mut self.prefs;
+        let mut flags: Vec<(&str, &mut bool, &str)> = vec![("DXF", &mut p.dxf, "DXF drawings"), ("DWG", &mut p.dwg, "DWG drawings")];
+        if picker {
+            flags.push(("STEP", &mut p.step, "STEP models (.step, .stp)"));
+            flags.push((".tap / .nc", &mut p.prog, "Cutting programs (.tap, .nc, .ngc, .gcode); they open on the Cut page"));
+        }
+        let on_count = flags.iter().filter(|f| *f.1).count();
+        for (label, flag, tip) in flags {
+            if chip(ui, label, *flag).on_hover_text(tip).clicked() && !(*flag && on_count == 1) {
+                *flag = !*flag;
+                changed = true;
+            }
+        }
+        if self.items.iter().any(|it| it.place == Place::Remnant)
+            && chip(ui, "Remnants", p.remnants)
+                .on_hover_text("Saved remnants (Documents\\Nestor\\Remnants). Hidden unless you turn this on.")
+                .clicked()
+        {
+            p.remnants = !p.remnants;
+            changed = true;
+        }
+        changed
+    }
+
+    /// "13 drawings on C: · … · updated 2 min ago" and Rescan (or scan progress).
+    pub(crate) fn scan_status(&mut self, ui: &mut egui::Ui, compact: bool) {
+        let ctx = ui.ctx().clone();
+        let names: Vec<&str> = self.prefs.roots.iter().filter(|r| r.enabled).map(|r| r.label.as_str()).collect();
+        let what = if self.mode == Mode::Picker { "files" } else { "drawings" };
+        if let Some(scan) = &self.scan {
+            ui.spinner();
+            ui.label(RichText::new(format!(
+                "Scanning {}: {} files checked, {} found",
+                names.join(", "),
+                thousands(scan.files.load(Ordering::Relaxed)),
+                thousands(scan.found_count.load(Ordering::Relaxed))
+            )).color(TEXT_DIM()));
+        } else if self.scanned_at > 0 {
+            let text = if compact {
+                format!("{} {what} · updated {}", thousands(self.shown as u64), ago(self.scanned_at))
+            } else {
+                format!(
+                    "{} {what} on {} · {} files checked in {:.1} s · updated {}",
+                    thousands(self.shown as u64),
+                    names.join(", "),
+                    thousands(self.files),
+                    self.scan_ms as f64 / 1000.0,
+                    ago(self.scanned_at)
+                )
+            };
+            ui.label(RichText::new(text).color(TEXT_DIM()));
+            if ui.small_button("Rescan").on_hover_text("Look for new, moved and deleted files now").clicked() {
+                self.rescan(&ctx);
+            }
+        }
+    }
+
+    /// The Locations… menu (which drives and folders are searched).
+    pub(crate) fn locations_menu(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let mut changed = false;
+        ui.menu_button("Locations…", |ui| {
+            ui.label(RichText::new("Search these drives and folders").strong());
+            for r in &mut self.prefs.roots {
+                changed |= ui.checkbox(&mut r.enabled, &r.label).changed();
+            }
+            ui.separator();
+            if ui.button("Add a folder…").clicked()
+                && let Some(dir) = pick_folder()
+            {
+                let path = dir.display().to_string();
+                if !self.prefs.roots.iter().any(|r| r.path.eq_ignore_ascii_case(&path)) {
+                    self.prefs.roots.push(Root { label: path.clone(), path, enabled: true, custom: true });
+                    changed = true;
+                }
+            }
+            ui.separator();
+            if ui
+                .checkbox(&mut self.prefs.temp, "Show files in temp folders")
+                .on_hover_text("Scratch copies other apps leave in AppData\\Local\\Temp. Hidden by default.")
+                .changed()
+            {
+                self.dirty = true;
+            }
+            let custom: Vec<String> = self.prefs.roots.iter().filter(|r| r.custom).map(|r| r.path.clone()).collect();
+            for p in custom {
+                if ui.button(format!("Remove {p}")).clicked() {
+                    self.prefs.roots.retain(|r| r.path != p);
+                    changed = true;
+                }
+            }
+        });
+        if changed {
+            if let Some(s) = self.scan.take() {
+                s.cancel.store(true, Ordering::Relaxed);
+            }
+            self.prefs.location = None;
+            self.rescan(&ctx);
+        }
+    }
+
+    pub(crate) fn toast_label(&mut self, ui: &mut egui::Ui) {
+        if let Some((m, t)) = &self.toast
+            && t.elapsed().as_secs() < 3
+        {
+            ui.label(RichText::new(m).color(ACCENT_TEXT()));
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
+        }
+    }
+
+    /// Picker: quantity of a ticked file (None = not ticked).
+    pub(crate) fn qty_of(&self, path: &str) -> Option<u32> {
+        self.ticked.iter().find(|t| t.0 == path).map(|t| t.1)
+    }
+
+    /// Picker: ticks or unticks a file.
+    pub(crate) fn toggle_tick(&mut self, path: &str) {
+        if let Some(i) = self.ticked.iter().position(|t| t.0 == path) {
+            self.ticked.remove(i);
+        } else {
+            self.ticked.push((path.to_string(), 1));
+        }
+    }
+
+    /// Picker: sets a file's quantity (0 unticks it).
+    pub(crate) fn set_qty(&mut self, path: &str, q: u32) {
+        match self.ticked.iter().position(|t| t.0 == path) {
+            Some(i) if q == 0 => {
+                self.ticked.remove(i);
+            }
+            Some(i) => self.ticked[i].1 = q,
+            None if q > 0 => self.ticked.push((path.to_string(), q)),
+            None => {}
+        }
     }
 
     fn preview_pane(&mut self, ui: &mut egui::Ui, open: &mut Option<PathBuf>) {
@@ -525,15 +705,16 @@ impl Search {
         let idx = selected.or(self.hovered).filter(|i| (*i as usize) < self.items.len());
         let Some(i) = idx else {
             ui.add_space(20.0);
-            ui.label(RichText::new("Preview").strong().color(ACCENT));
+            ui.label(RichText::new("Preview").strong().color(ACCENT()));
             ui.add_space(6.0);
-            ui.label(
-                RichText::new(
-                    "Click a drawing to show it here. Double-click it (or press Enter) to open it with the measuring tools. \
-                     Right-click for Show in folder, Open with, Copy path and more. Up and Down arrows move through the list.",
-                )
-                .color(TEXT_DIM),
-            );
+            let help = if self.mode == Mode::Picker {
+                "Click files to tick them, set how many of each here, then Add. Double-click a file to add it right away. \
+                 Measure opens a drawing with the measuring tools first."
+            } else {
+                "Click a drawing to show it here. Double-click it (or press Enter) to open it with the measuring tools. \
+                 Right-click for Show in folder, Open with, Copy path and more. Up and Down arrows move through the list."
+            };
+            ui.label(RichText::new(help).color(TEXT_DIM()));
             return;
         };
         let it = &self.items[i as usize];
@@ -541,12 +722,16 @@ impl Search {
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(w), Sense::hover());
         thumb_at(ui.painter(), &mut self.thumbs, it, rect, true);
         if selected.is_none() {
-            ui.painter().text(rect.left_top() + Vec2::new(8.0, 8.0), Align2::LEFT_TOP, "Hover preview · click to keep", FontId::proportional(11.0), TEXT_DIM);
+            ui.painter().text(rect.left_top() + Vec2::new(8.0, 8.0), Align2::LEFT_TOP, "Hover preview · click to keep", FontId::proportional(11.0), TEXT_DIM());
         }
         ui.add_space(10.0);
-        let big = egui::Button::new(RichText::new("Open and measure").size(17.0).strong().color(Color32::WHITE))
-            .fill(ACCENT.gamma_multiply(0.85))
-            .stroke(Stroke::new(1.0, ACCENT))
+        if self.mode == Mode::Picker {
+            self.picker_details(ui, i);
+            return;
+        }
+        let big = egui::Button::new(RichText::new("Open and measure").size(17.0).strong().color(ON_ACCENT()))
+            .fill(ACCENT())
+            .stroke(Stroke::new(1.0, ACCENT()))
             .corner_radius(8.0);
         if ui
             .add_sized([w, 44.0], big)
@@ -557,16 +742,16 @@ impl Search {
         }
         ui.add_space(10.0);
         ui.label(RichText::new(it.name()).strong().size(15.0));
-        ui.label(RichText::new(it.folder()).color(TEXT_DIM));
+        ui.label(RichText::new(it.folder()).color(TEXT_DIM()));
         ui.add_space(6.0);
         egui::Grid::new("preview-info").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
-            ui.label(RichText::new("Modified").color(TEXT_DIM));
+            ui.label(RichText::new("Modified").color(TEXT_DIM()));
             ui.label(long_date(it.mtime));
             ui.end_row();
-            ui.label(RichText::new("Size").color(TEXT_DIM));
+            ui.label(RichText::new("Size").color(TEXT_DIM()));
             ui.label(human_size(it.size));
             ui.end_row();
-            ui.label(RichText::new("Type").color(TEXT_DIM));
+            ui.label(RichText::new("Type").color(TEXT_DIM()));
             ui.label(if it.dwg { "DWG drawing" } else { "DXF drawing" });
             ui.end_row();
         });
@@ -595,6 +780,68 @@ impl Search {
         });
     }
 
+    /// Picker side of the preview pane: name, quantity, Measure, file actions.
+    fn picker_details(&mut self, ui: &mut egui::Ui, i: u32) {
+        let it = &self.items[i as usize];
+        let (path, name, folder, kind, drawing) = (it.path.clone(), it.name().to_string(), it.folder().to_string(), it.kind, it.drawing());
+        let (mtime, size) = (it.mtime, it.size);
+        ui.label(RichText::new(&name).strong().size(15.0));
+        ui.label(RichText::new(&folder).color(TEXT_DIM()));
+        ui.add_space(6.0);
+        let mut qty = self.qty_of(&path);
+        egui::Grid::new("picker-info").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
+            ui.label(RichText::new("Quantity").color(TEXT_DIM()));
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                let mut q = qty.unwrap_or(0);
+                if ui.add_enabled(q > 0, egui::Button::new(" − ")).clicked() {
+                    q -= 1;
+                }
+                let mut v = q;
+                ui.add(egui::DragValue::new(&mut v).range(0..=9999).speed(0.2)).on_hover_text("How many to add (0 = not picked)");
+                q = v;
+                if ui.button(" + ").clicked() {
+                    q += 1;
+                }
+                if Some(q) != qty && !(q == 0 && qty.is_none()) {
+                    qty = Some(q);
+                    self.set_qty(&path, q);
+                }
+            });
+            ui.end_row();
+            ui.label(RichText::new("Type").color(TEXT_DIM()));
+            ui.label(match kind {
+                Kind::Dxf => "DXF drawing",
+                Kind::Dwg => "DWG drawing",
+                Kind::Step => "STEP model",
+                Kind::Program => "Cutting program (opens on Cut)",
+            });
+            ui.end_row();
+            ui.label(RichText::new("Modified").color(TEXT_DIM()));
+            ui.label(long_date(mtime));
+            ui.end_row();
+            ui.label(RichText::new("Size").color(TEXT_DIM()));
+            ui.label(human_size(size));
+            ui.end_row();
+        });
+        ui.add_space(10.0);
+        ui.horizontal_wrapped(|ui| {
+            if drawing && ui.button("Measure…").on_hover_text("Open it with the measuring tools (you can add it from there)").clicked() {
+                self.measure_request = Some(path.clone());
+            }
+            if ui.button("Show in folder").clicked() {
+                show_in_folder(&path);
+            }
+            let mut more = None;
+            ui.menu_button("More…", |ui| more = crate::fileops::menu(ui, &path, false)).response.on_hover_text("Open with, copy path, name, folder or file");
+            if let Some(a) = more
+                && let Some(m) = crate::fileops::run(ui.ctx(), a, &path)
+            {
+                self.toast = Some((m, Instant::now()));
+            }
+        });
+    }
+
     fn results_ui(&mut self, ui: &mut egui::Ui, open: &mut Option<PathBuf>) {
         let prev_hover = self.hovered;
         self.hovered = None;
@@ -602,13 +849,13 @@ impl Search {
             let msg = if self.prefs.roots.iter().all(|r| !r.enabled) {
                 "No locations are selected. Use Locations… at the bottom right.".to_string()
             } else if self.items.is_empty() && self.scan.is_some() {
-                "Looking for DXF and DWG files…".to_string()
+                if self.mode == Mode::Picker { "Looking for parts…".to_string() } else { "Looking for DXF and DWG files…".to_string() }
             } else if self.query.trim().is_empty() {
                 "No drawings found in the selected locations.".to_string()
             } else {
                 format!("No drawings match \u{201c}{}\u{201d}.", self.query.trim())
             };
-            ui.centered_and_justified(|ui| ui.label(RichText::new(msg).size(16.0).color(TEXT_DIM)));
+            ui.centered_and_justified(|ui| ui.label(RichText::new(msg).size(16.0).color(TEXT_DIM())));
             return;
         }
 
@@ -672,9 +919,13 @@ impl Search {
         }
 
         let sel_path = self.selected.clone();
-        let Search { items, results, thumbs, prefs, hovered, .. } = self;
+        let picker = self.mode == Mode::Picker;
+        let Search { items, results, thumbs, prefs, hovered, ticked, .. } = self;
+        let ticked: &Vec<(String, u32)> = ticked;
+        let qty = |p: &str| ticked.iter().find(|t| t.0 == p).map(|t| t.1);
         let mut actions: Vec<(FileAct, u32)> = vec![];
         let mut pick: Option<u32> = None;
+        let mut toggle: Option<u32> = None;
         let out = match prefs.view {
             ViewMode::Details => {
                 header(ui, prefs);
@@ -687,11 +938,12 @@ impl Search {
                         let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, cell_h), Sense::click());
                         let p = ui.painter();
                         let is_sel = sel_path.as_deref() == Some(it.path.as_str());
-                        if is_sel {
-                            p.rect_filled(rect, 6.0, ACCENT.gamma_multiply(0.22));
-                            p.rect_stroke(rect, 6.0, Stroke::new(1.0, ACCENT), egui::StrokeKind::Inside);
+                        let q = if picker { qty(&it.path) } else { None };
+                        if is_sel || q.is_some() {
+                            p.rect_filled(rect, 6.0, SELECT_FILL());
+                            p.rect_stroke(rect, 6.0, Stroke::new(if is_sel { 1.5 } else { 1.0 }, ACCENT()), egui::StrokeKind::Inside);
                         } else if resp.hovered() {
-                            p.rect_filled(rect, 8.0, SURFACE);
+                            p.rect_filled(rect, 8.0, SURFACE());
                         }
                         if resp.hovered() {
                             *hovered = Some(i);
@@ -700,13 +952,18 @@ impl Search {
                         thumb_at(p, thumbs, it, t, false);
                         let cols = detail_cols(rect);
                         let x = t.max.x + 12.0;
-                        text(p, Pos2::new(x, rect.top() + 9.0), it.stem(), 14.5, TEXT, cols.0 - x - 8.0, 1);
-                        text(p, Pos2::new(x, rect.top() + 30.0), it.folder(), 12.0, TEXT_DIM, cols.0 - x - 8.0, 1);
+                        text(p, Pos2::new(x, rect.top() + 9.0), it.stem(), 14.5, TEXT(), cols.0 - x - 8.0, 1);
+                        text(p, Pos2::new(x, rect.top() + 30.0), it.folder(), 12.0, TEXT_DIM(), cols.0 - x - 8.0, 1);
                         let mid = rect.center().y;
-                        p.text(Pos2::new(cols.0, mid), Align2::LEFT_CENTER, short_date(it.mtime), FontId::proportional(13.0), TEXT_SOFT);
-                        p.text(Pos2::new(cols.2, mid), Align2::RIGHT_CENTER, human_size(it.size), FontId::proportional(13.0), TEXT_SOFT);
-                        badge(p, Pos2::new(cols.2 + 14.0, mid - 9.0), it.dwg);
-                        item_menu(&resp, i, &it.path, &mut actions, &mut pick);
+                        p.text(Pos2::new(cols.0, mid), Align2::LEFT_CENTER, short_date(it.mtime), FontId::proportional(13.0), TEXT_SOFT());
+                        p.text(Pos2::new(cols.2, mid), Align2::RIGHT_CENTER, human_size(it.size), FontId::proportional(13.0), TEXT_SOFT());
+                        badge(p, Pos2::new(cols.2 + 14.0, mid - 9.0), it.kind);
+                        if picker && tick_box(ui, p, Pos2::new(rect.right() - 26.0, mid), q, ("tick", i)) {
+                            toggle = Some(i);
+                        } else if picker && resp.clicked() {
+                            toggle = Some(i);
+                        }
+                        item_menu(&resp, i, &it.path, &mut actions, &mut pick, !picker);
                     }
                 })
             }
@@ -727,18 +984,19 @@ impl Search {
                                 let p = ui.painter();
                                 let hov = resp.hovered();
                                 let is_sel = sel_path.as_deref() == Some(it.path.as_str());
-                                let fill = if is_sel {
-                                    SELECT_FILL
+                                let q = if picker { qty(&it.path) } else { None };
+                                let fill = if is_sel || q.is_some() {
+                                    SELECT_FILL()
                                 } else if hov {
-                                    SURFACE_HI
+                                    SURFACE_HI()
                                 } else {
-                                    SURFACE
+                                    SURFACE()
                                 };
                                 p.rect_filled(rect, 8.0, fill);
-                                if is_sel {
-                                    p.rect_stroke(rect, 8.0, Stroke::new(2.0, ACCENT), egui::StrokeKind::Inside);
+                                if is_sel || q.is_some() {
+                                    p.rect_stroke(rect, 8.0, Stroke::new(if is_sel { 2.0 } else { 1.0 }, ACCENT()), egui::StrokeKind::Inside);
                                 } else if hov {
-                                    p.rect_stroke(rect, 8.0, Stroke::new(1.0, ACCENT.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+                                    p.rect_stroke(rect, 8.0, Stroke::new(1.0, ACCENT().gamma_multiply(0.6)), egui::StrokeKind::Inside);
                                 }
                                 if hov {
                                     *hovered = Some(i);
@@ -748,24 +1006,29 @@ impl Search {
                                     thumb_at(p, thumbs, it, t, true);
                                     let x = t.max.x + 12.0;
                                     let tw = rect.max.x - x - 10.0;
-                                    let h = text(p, Pos2::new(x, rect.top() + 12.0), it.stem(), 14.5, TEXT, tw, 2);
-                                    text(p, Pos2::new(x, rect.top() + 16.0 + h), it.folder(), 12.0, TEXT_DIM, tw, 2);
+                                    let h = text(p, Pos2::new(x, rect.top() + 12.0), it.stem(), 14.5, TEXT(), tw, 2);
+                                    text(p, Pos2::new(x, rect.top() + 16.0 + h), it.folder(), 12.0, TEXT_DIM(), tw, 2);
                                     p.text(
                                         Pos2::new(x, rect.bottom() - 12.0),
                                         Align2::LEFT_BOTTOM,
                                         format!("{} · {}", short_date(it.mtime), human_size(it.size)),
                                         FontId::proportional(12.0),
-                                        TEXT_DIM,
+                                        TEXT_DIM(),
                                     );
-                                    badge(p, Pos2::new(rect.right() - 46.0, rect.bottom() - 30.0), it.dwg);
+                                    badge(p, Pos2::new(rect.right() - 46.0, rect.bottom() - 30.0), it.kind);
                                 } else {
                                     let side = cell_w - 16.0;
                                     let t = Rect::from_min_size(rect.min + Vec2::splat(8.0), Vec2::new(side, (cell_h - 60.0).min(side)));
                                     thumb_at(p, thumbs, it, t, true);
-                                    text(p, Pos2::new(rect.left() + 10.0, t.max.y + 8.0), it.stem(), 13.5, TEXT, cell_w - 20.0, 2);
-                                    badge(p, Pos2::new(t.max.x - 40.0, t.min.y + 6.0), it.dwg);
+                                    text(p, Pos2::new(rect.left() + 10.0, t.max.y + 8.0), it.stem(), 13.5, TEXT(), cell_w - 20.0, 2);
+                                    badge(p, Pos2::new(t.max.x - 40.0, t.min.y + 6.0), it.kind);
                                 }
-                                item_menu(&resp, i, &it.path, &mut actions, &mut pick);
+                                if picker && tick_box(ui, p, Pos2::new(rect.right() - 18.0, rect.top() + 18.0), q, ("tick", i)) {
+                                    toggle = Some(i);
+                                } else if picker && resp.clicked() {
+                                    toggle = Some(i);
+                                }
+                                item_menu(&resp, i, &it.path, &mut actions, &mut pick, !picker);
                             }
                         });
                     }
@@ -776,6 +1039,11 @@ impl Search {
         self.last_view_h = out.inner_rect.height();
         if let Some(i) = pick {
             self.selected = Some(self.items[i as usize].path.clone());
+        }
+        if let Some(i) = toggle {
+            let path = self.items[i as usize].path.clone();
+            self.toggle_tick(&path);
+            self.selected = Some(path);
         }
         for (a, i) in actions {
             let path = self.items[i as usize].path.clone();
@@ -792,7 +1060,7 @@ impl Search {
 }
 
 /// Click selects (preview pane), double-click opens, right-click selects and shows the file menu.
-fn item_menu(resp: &egui::Response, i: u32, path: &str, actions: &mut Vec<(FileAct, u32)>, pick: &mut Option<u32>) {
+fn item_menu(resp: &egui::Response, i: u32, path: &str, actions: &mut Vec<(FileAct, u32)>, pick: &mut Option<u32>, with_open: bool) {
     if resp.clicked() || resp.secondary_clicked() {
         *pick = Some(i);
     }
@@ -800,7 +1068,7 @@ fn item_menu(resp: &egui::Response, i: u32, path: &str, actions: &mut Vec<(FileA
         actions.push((FileAct::Open, i));
     }
     resp.context_menu(|ui| {
-        if let Some(a) = crate::fileops::menu(ui, path, true) {
+        if let Some(a) = crate::fileops::menu(ui, path, with_open) {
             actions.push((a, i));
         }
     });
@@ -819,7 +1087,7 @@ fn header(ui: &mut egui::Ui, prefs: &mut Prefs) {
         let resp = ui.interact(r, ui.id().with(label), Sense::click());
         let on = prefs.sort == sort;
         let arrow = if on { if prefs.reverse { "  ^" } else { "  v" } } else { "" };
-        let color = if on || resp.hovered() { TEXT } else { TEXT_DIM };
+        let color = if on || resp.hovered() { TEXT() } else { TEXT_DIM() };
         let align = if sort == Sort::Size { Align2::RIGHT_CENTER } else { Align2::LEFT_CENTER };
         let pos = if sort == Sort::Size { Pos2::new(r.right(), r.center().y) } else { Pos2::new(r.left(), r.center().y) };
         ui.painter().text(pos, align, format!("{label}{arrow}"), FontId::proportional(12.5), color);
@@ -835,53 +1103,80 @@ fn header(ui: &mut egui::Ui, prefs: &mut Prefs) {
     col(ui, Rect::from_x_y_ranges(rect.left() + 66.0..=cols.0 - 10.0, rect.y_range()), "Name", Sort::Name);
     col(ui, Rect::from_x_y_ranges(cols.0..=cols.1 - 10.0, rect.y_range()), "Date modified", Sort::Modified);
     col(ui, Rect::from_x_y_ranges(cols.1..=cols.2, rect.y_range()), "Size", Sort::Size);
-    ui.painter().hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, BORDER));
+    ui.painter().hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, BORDER()));
 }
 
 fn chip(ui: &mut egui::Ui, label: &str, on: bool) -> egui::Response {
-    let text = RichText::new(label).size(13.0).color(if on { Color32::WHITE } else { TEXT_SOFT });
+    let text = RichText::new(label).size(13.0).color(if on { TEXT() } else { TEXT_SOFT() });
     let b = egui::Button::new(text)
-        .fill(if on { SELECT_FILL } else { Color32::TRANSPARENT })
-        .stroke(Stroke::new(1.0, if on { ACCENT } else { BORDER_HI }))
+        .fill(if on { SELECT_FILL() } else { Color32::TRANSPARENT })
+        .stroke(Stroke::new(1.0, if on { ACCENT() } else { BORDER_HI() }))
         .corner_radius(12.0)
         .min_size(Vec2::new(0.0, 24.0));
     ui.add(b)
 }
 
-/// Marks DWG files only: DXF is the norm here, so it needs no label.
-fn badge(p: &egui::Painter, pos: Pos2, dwg: bool) {
-    if !dwg {
-        return;
-    }
+/// Marks everything but DXF (the norm here, so it needs no label).
+fn badge(p: &egui::Painter, pos: Pos2, kind: Kind) {
+    let label = match kind {
+        Kind::Dxf => return,
+        Kind::Dwg => "DWG",
+        Kind::Step => "STEP",
+        Kind::Program => "NC",
+    };
     let r = Rect::from_min_size(pos, Vec2::new(36.0, 18.0));
-    p.rect_filled(r, 4.0, DWG);
-    p.text(r.center(), Align2::CENTER_CENTER, "DWG", FontId::proportional(11.0), Color32::WHITE);
+    p.rect_filled(r, 4.0, DWG());
+    p.text(r.center(), Align2::CENTER_CENTER, label, FontId::proportional(11.0), Color32::WHITE);
+}
+
+/// Picker tick box centred on `c` (with the quantity beside it when more than one). Returns
+/// true when clicked.
+fn tick_box(ui: &egui::Ui, p: &egui::Painter, c: Pos2, qty: Option<u32>, id: (&str, u32)) -> bool {
+    let r = Rect::from_center_size(c, Vec2::splat(18.0));
+    let resp = ui.interact(r.expand(4.0), ui.id().with(id), Sense::click());
+    if let Some(q) = qty {
+        p.rect_filled(r, 4.0, ACCENT());
+        // drawn, not a glyph: host apps' fonts may not have a check mark
+        let pts = [Pos2::new(r.left() + 4.5, r.center().y + 0.5), Pos2::new(r.left() + 7.8, r.bottom() - 5.0), Pos2::new(r.right() - 4.2, r.top() + 5.0)];
+        p.add(egui::Shape::line(pts.to_vec(), Stroke::new(2.0, ON_ACCENT())));
+        if q > 1 {
+            p.text(Pos2::new(r.left() - 6.0, c.y), Align2::RIGHT_CENTER, format!("×{q}"), FontId::proportional(12.5), ACCENT_TEXT());
+        }
+    } else {
+        p.rect_stroke(r, 4.0, Stroke::new(1.5, if resp.hovered() { ACCENT() } else { BORDER_HI() }), egui::StrokeKind::Inside);
+    }
+    resp.clicked()
 }
 
 fn thumb_at(p: &egui::Painter, thumbs: &mut Thumbs, it: &Item, rect: Rect, large: bool) {
-    p.rect_filled(rect, 6.0, CANVAS);
+    p.rect_filled(rect, 6.0, CANVAS());
+    if !it.drawing() {
+        kind_icon(p, rect, it.kind);
+        return;
+    }
     match thumbs.get(&it.path, it.size, it.mtime, large) {
-        Thumb::Ready(t) => {
+        Thumb::Ready(t, mono) => {
             let side = rect.width().min(rect.height());
             let r = Rect::from_center_size(rect.center(), Vec2::splat(side));
-            p.add(egui::Shape::image(t.id(), r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE));
+            let tint = if mono { INK() } else { Color32::WHITE };
+            p.add(egui::Shape::image(t.id(), r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), tint));
         }
         Thumb::Loading => {
             let c = rect.center();
-            p.circle_stroke(c, (rect.width().min(rect.height()) * 0.12).min(14.0), Stroke::new(1.5, BORDER_HI));
+            p.circle_stroke(c, (rect.width().min(rect.height()) * 0.12).min(14.0), Stroke::new(1.5, BORDER_HI()));
         }
         Thumb::Failed(why) => {
             let s = (rect.width().min(rect.height()) * 0.5).min(70.0);
             let r = Rect::from_center_size(rect.center(), Vec2::new(s * 0.78, s));
-            p.rect_stroke(r, 3.0, Stroke::new(1.5, BORDER_HI), egui::StrokeKind::Middle);
-            p.text(r.center(), Align2::CENTER_CENTER, if it.dwg { "DWG" } else { "?" }, FontId::proportional((s * 0.28).max(10.0)), TEXT_FAINT);
+            p.rect_stroke(r, 3.0, Stroke::new(1.5, BORDER_HI()), egui::StrokeKind::Middle);
+            p.text(r.center(), Align2::CENTER_CENTER, if it.dwg { "DWG" } else { "?" }, FontId::proportional((s * 0.28).max(10.0)), TEXT_FAINT());
             if large && rect.height() > 120.0 {
                 p.text(
                     Pos2::new(rect.center().x, r.bottom() + 6.0),
                     Align2::CENTER_TOP,
                     why,
                     FontId::proportional(11.0),
-                    TEXT_FAINT,
+                    TEXT_FAINT(),
                 );
             }
         }
@@ -889,6 +1184,41 @@ fn thumb_at(p: &egui::Painter, thumbs: &mut Thumbs, it: &Item, rect: Rect, large
 }
 
 /// Paints `s` truncated with an ellipsis to `rows` lines of `max_w`; returns its height.
+fn pick_folder() -> Option<PathBuf> {
+    #[cfg(windows)]
+    return rfd::FileDialog::new().pick_folder();
+    #[cfg(not(windows))]
+    None
+}
+
+/// Simple line picture for files without a drawing preview: a box for STEP models, a code
+/// page for cutting programs.
+fn kind_icon(p: &egui::Painter, rect: Rect, kind: Kind) {
+    let s = rect.width().min(rect.height()) * 0.5;
+    let c = rect.center();
+    let st = Stroke::new((s / 30.0).clamp(1.0, 2.0), INK());
+    if kind == Kind::Step {
+        let (w, h) = (s * 0.5, s * 0.28);
+        let top = c - Vec2::new(0.0, s * 0.42);
+        let a = [top, top + Vec2::new(w, h), top + Vec2::new(0.0, 2.0 * h), top + Vec2::new(-w, h)];
+        let d = Vec2::new(0.0, s * 0.5);
+        p.add(egui::Shape::closed_line(a.to_vec(), st));
+        for k in [1, 2, 3] {
+            p.line_segment([a[k], a[k] + d], st);
+        }
+        p.line_segment([a[1] + d, a[2] + d], st);
+        p.line_segment([a[2] + d, a[3] + d], st);
+    } else {
+        let r = Rect::from_center_size(c, Vec2::new(s * 0.75, s));
+        p.rect_stroke(r, 3.0, st, egui::StrokeKind::Middle);
+        for k in 0..4 {
+            let y = r.top() + r.height() * (0.25 + 0.17 * k as f32);
+            let x1 = r.left() + r.width() * if k % 2 == 0 { 0.8 } else { 0.62 };
+            p.line_segment([Pos2::new(r.left() + r.width() * 0.2, y), Pos2::new(x1, y)], Stroke::new(st.width, TEXT_DIM()));
+        }
+    }
+}
+
 fn text(p: &egui::Painter, pos: Pos2, s: &str, size: f32, color: Color32, max_w: f32, rows: usize) -> f32 {
     if max_w < 10.0 {
         return 0.0;
@@ -1021,6 +1351,15 @@ fn long_date(unix: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remnants_and_temp_files_are_set_apart() {
+        assert_eq!(place_of(r"c:\users\shelb\documents\nestor\remnants\junk.dxf"), Place::Remnant);
+        assert_eq!(place_of(r"c:\users\shelb\appdata\local\temp\claude\x\tray_bent.step"), Place::Temp);
+        assert_eq!(place_of(r"c:\$recycle.bin\s-1\old.dxf"), Place::Temp);
+        assert_eq!(place_of(r"c:\users\shelb\downloads\visor bracket.dxf"), Place::Normal);
+        assert_eq!(place_of(r"c:\users\shelb\documents\nestor\jobs\remnants plan.dxf"), Place::Normal);
+    }
 
     #[test]
     fn number_formatting() {

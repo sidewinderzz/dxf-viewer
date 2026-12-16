@@ -46,7 +46,7 @@ try {
 
     $profileName = if ($Fast) { 'fast' } else { 'release' }
     if (-not $SkipTests) {
-        & cargo test --profile $profileName
+        & cargo test --workspace --profile $profileName
         if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
     }
     & cargo build --profile $profileName

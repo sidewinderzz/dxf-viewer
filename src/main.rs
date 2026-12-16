@@ -1,18 +1,10 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
+// The shared library: the app reaches it as crate::dxf, crate::search and so on.
+pub use dxfview_core::{assoc, dwg, dxf, fileops, geom, index, measure, paths, search, send, theme, thumbs, viewer, picker};
+
 mod app;
-mod assoc;
-mod dwg;
-mod dxf;
-mod fileops;
-mod geom;
-mod index;
 mod instance;
-mod measure;
-mod search;
-mod send;
-mod theme;
-mod thumbs;
 mod update;
 
 use std::path::PathBuf;
@@ -38,7 +30,7 @@ fn main() -> eframe::Result<()> {
         std::process::exit(0);
     }
     // Positional arguments (not flags, and not the value of a flag) are files to open, each in a tab.
-    let valued = ["--qa-shot", "--qa-pick", "--qa-hover", "--qa-zoom", "--qa-wait", "--qa-search", "--qa-view"];
+    let valued = ["--qa-shot", "--qa-pick", "--qa-hover", "--qa-zoom", "--qa-wait", "--qa-search", "--qa-view", "--qa-theme", "--qa-picker"];
     let mut open: Vec<PathBuf> = args
         .iter()
         .enumerate()
@@ -69,6 +61,8 @@ fn main() -> eframe::Result<()> {
         qa.show_updates = args.iter().any(|a| a == "--qa-updates");
         qa.search = flag("--qa-search").cloned();
         qa.view = flag("--qa-view").cloned();
+        qa.theme = flag("--qa-theme").cloned();
+        qa.picker = flag("--qa-picker").cloned();
         qa
     });
     let rgba = include_bytes!(concat!(env!("OUT_DIR"), "/icon64.rgba")).to_vec();

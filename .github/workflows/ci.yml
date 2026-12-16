@@ -18,4 +18,4 @@ jobs:
         run: rustup show active-toolchain
       - name: Test
         shell: pwsh
-        run: cargo test --locked
+        run: cargo test --workspace --locked

@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 pub const REPO: &str = "sidewinderzz/dxf-viewer";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub use crate::paths::data_dir;
 const ASSET_PREFIX: &str = "DXF-Viewer-";
 const FIRST_CHECK_AFTER: Duration = Duration::from_secs(4);
 const CHECK_EVERY: Duration = Duration::from_secs(4 * 3600);
@@ -145,13 +146,6 @@ fn finish_check(previous: Status, result: Result<Option<Status>, String>) -> (St
 }
 
 // ------------------------------------------------------------------ paths, token, settings
-
-pub fn data_dir() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("DXFViewer")
-}
 
 fn token_path() -> PathBuf {
     data_dir().join("github-token.txt")
@@ -523,7 +517,7 @@ impl Updater {
             Status::Downloading(v) => (format!("Downloading {v}…"), false),
             _ => (format!("v{VERSION}"), false),
         };
-        let text = if hot { RichText::new(label).color(crate::theme::ACCENT).strong() } else { RichText::new(label) };
+        let text = if hot { RichText::new(label).color(crate::theme::ACCENT()).strong() } else { RichText::new(label) };
         if ui.small_button(text).on_hover_text("Updates").clicked() {
             self.show = true;
         }
@@ -574,13 +568,13 @@ impl Updater {
                         ui.label(RichText::new(msg).weak());
                     }
                     Status::Error(e) => {
-                        ui.label(RichText::new(e).color(crate::theme::ERR));
+                        ui.label(RichText::new(e).color(crate::theme::ERR()));
                     }
                 }
                 if let Some(error) = self.check_error.lock().unwrap().as_ref() {
                     ui.label(
                         RichText::new(format!("Latest check failed: {error}. The update found earlier is still available."))
-                            .color(crate::theme::WARN),
+                            .color(crate::theme::WARN()),
                     );
                 }
                 if ui.add_enabled(!self.busy.load(Ordering::SeqCst), egui::Button::new("Check now")).clicked() {

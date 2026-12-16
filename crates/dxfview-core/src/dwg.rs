@@ -2,7 +2,7 @@
 //! already installed — the free ODA File Converter (preferred) or LibreDWG's `dwg2dxf` — and read the
 //! resulting DXF. Conversions are cached by content hash, so reopening a DWG is instant.
 
-use crate::update::data_dir;
+use crate::paths::data_dir;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};

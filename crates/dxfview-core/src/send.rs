@@ -102,12 +102,12 @@ fn expand(s: &str) -> String {
 }
 
 pub fn config_path() -> PathBuf {
-    crate::update::data_dir().join("send-targets.json")
+    crate::paths::data_dir().join("send-targets.json")
 }
 
 /// Folder where other programs register themselves as send targets.
 pub fn registry_dir() -> PathBuf {
-    crate::update::data_dir().join("send-targets.d")
+    crate::paths::data_dir().join("send-targets.d")
 }
 
 /// A file holding one target or a list of them.
@@ -216,7 +216,7 @@ fn send_to(inbox: &Path, path: &Path) -> Result<PathBuf, String> {
         "source_path": path.display().to_string(),
         "sent_at": now,
         "sender": "DXF Viewer",
-        "sender_version": crate::update::VERSION,
+        "sender_version": crate::paths::VERSION,
         "size_bytes": size,
     });
     let json = inbox.join(format!("{base}.json"));

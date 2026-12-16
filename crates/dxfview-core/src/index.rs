@@ -44,7 +44,7 @@ pub fn now_secs() -> i64 {
 }
 
 pub fn index_path() -> PathBuf {
-    crate::update::data_dir().join("file-index.json")
+    crate::paths::data_dir().join("file-index.json")
 }
 
 pub fn load() -> Option<Saved> {
@@ -52,7 +52,7 @@ pub fn load() -> Option<Saved> {
 }
 
 pub fn save(s: &Saved) {
-    let _ = std::fs::create_dir_all(crate::update::data_dir());
+    let _ = std::fs::create_dir_all(crate::paths::data_dir());
     if let Ok(b) = serde_json::to_vec(s) {
         let tmp = index_path().with_extension("tmp");
         if std::fs::write(&tmp, b).is_ok() {
@@ -61,12 +61,37 @@ pub fn save(s: &Saved) {
     }
 }
 
-pub fn is_cad(name: &str) -> bool {
-    let b = name.as_bytes();
-    b.len() > 4 && {
-        let ext = &b[b.len() - 4..];
-        ext.eq_ignore_ascii_case(b".dxf") || ext.eq_ignore_ascii_case(b".dwg")
+/// What a file found by the index is, from its extension.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    Dxf,
+    Dwg,
+    /// STEP 3D model (.step / .stp).
+    Step,
+    /// Cutting program (.tap, .nc, .ngc, .gcode).
+    Program,
+}
+
+pub fn kind_of(name: &str) -> Option<Kind> {
+    let ext = name.rsplit_once('.')?.1;
+    let is = |e: &str| ext.eq_ignore_ascii_case(e);
+    if is("dxf") {
+        Some(Kind::Dxf)
+    } else if is("dwg") {
+        Some(Kind::Dwg)
+    } else if is("step") || is("stp") {
+        Some(Kind::Step)
+    } else if is("tap") || is("nc") || is("ngc") || is("gcode") {
+        Some(Kind::Program)
+    } else {
+        None
     }
+}
+
+/// Files the index keeps: drawings (DXF, DWG), STEP models and cutting programs. DXF Viewer
+/// itself shows only the drawings; Nestor's "Add parts" picker shows them all.
+pub fn is_cad(name: &str) -> bool {
+    kind_of(name).is_some()
 }
 
 // ------------------------------------------------------------------------------------- drives
@@ -357,6 +382,8 @@ mod tests {
         std::fs::write(dir.join("a/b/Part-1.DXF"), b"0\nEOF\n").unwrap();
         std::fs::write(dir.join("a/x.dwg"), b"AC1032").unwrap();
         std::fs::write(dir.join("a/notes.txt"), b"x").unwrap();
+        std::fs::write(dir.join("a/Gusset.STEP"), b"ISO-10303-21;").unwrap();
+        std::fs::write(dir.join("a/job.tap"), b"G0 X0").unwrap();
         std::fs::write(dir.join("node_modules/skip.dxf"), b"x").unwrap();
         std::fs::create_dir_all(dir.join("build/out")).unwrap();
         std::fs::write(dir.join("build/CACHEDIR.TAG"), b"Signature: 8a477f597d28d172789f06886806bc55").unwrap();
@@ -366,8 +393,8 @@ mod tests {
         let (found, _, files, _) = scan_blocking(vec![dir.to_string_lossy().into_owned()]);
         let mut names: Vec<&str> = found.iter().map(|e| file_name(&e.path)).collect();
         names.sort();
-        assert_eq!(names, ["Part-1.DXF", "x.dwg"]);
-        assert_eq!(files, 4);
+        assert_eq!(names, ["Gusset.STEP", "Part-1.DXF", "job.tap", "x.dwg"]);
+        assert_eq!(files, 6);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
