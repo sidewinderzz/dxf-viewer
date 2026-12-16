@@ -1,18 +1,10 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
+// The shared library: the app reaches it as crate::dxf, crate::search and so on.
+pub use dxfview_core::{assoc, dwg, dxf, fileops, geom, index, measure, paths, search, send, theme, thumbs};
+
 mod app;
-mod assoc;
-mod dwg;
-mod dxf;
-mod fileops;
-mod geom;
-mod index;
 mod instance;
-mod measure;
-mod search;
-mod send;
-mod theme;
-mod thumbs;
 mod update;
 
 use std::path::PathBuf;

@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 pub const REPO: &str = "sidewinderzz/dxf-viewer";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub use crate::paths::data_dir;
 const ASSET_PREFIX: &str = "DXF-Viewer-";
 const FIRST_CHECK_AFTER: Duration = Duration::from_secs(4);
 const CHECK_EVERY: Duration = Duration::from_secs(4 * 3600);
@@ -145,13 +146,6 @@ fn finish_check(previous: Status, result: Result<Option<Status>, String>) -> (St
 }
 
 // ------------------------------------------------------------------ paths, token, settings
-
-pub fn data_dir() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("DXFViewer")
-}
 
 fn token_path() -> PathBuf {
     data_dir().join("github-token.txt")

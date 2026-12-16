@@ -44,7 +44,7 @@ pub fn now_secs() -> i64 {
 }
 
 pub fn index_path() -> PathBuf {
-    crate::update::data_dir().join("file-index.json")
+    crate::paths::data_dir().join("file-index.json")
 }
 
 pub fn load() -> Option<Saved> {
@@ -52,7 +52,7 @@ pub fn load() -> Option<Saved> {
 }
 
 pub fn save(s: &Saved) {
-    let _ = std::fs::create_dir_all(crate::update::data_dir());
+    let _ = std::fs::create_dir_all(crate::paths::data_dir());
     if let Ok(b) = serde_json::to_vec(s) {
         let tmp = index_path().with_extension("tmp");
         if std::fs::write(&tmp, b).is_ok() {

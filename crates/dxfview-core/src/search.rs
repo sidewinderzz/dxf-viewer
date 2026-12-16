@@ -5,7 +5,7 @@ use crate::index::{self, Entry, Root, Scan};
 use crate::theme::*;
 use crate::fileops::FileAct;
 use crate::thumbs::{self, Thumb, Thumbs};
-use crate::update::data_dir;
+use crate::paths::data_dir;
 use eframe::egui::{
     self, Align2, Color32, FontId, Key, Pos2, Rect, RichText, Sense, Stroke, Vec2,
     text::{LayoutJob, TextFormat, TextWrapping},

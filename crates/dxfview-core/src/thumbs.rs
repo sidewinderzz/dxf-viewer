@@ -321,7 +321,7 @@ fn fit_square(img: &Rgba, size: u32) -> Rgba {
 // ------------------------------------------------------------------------------------- cache + workers
 
 pub fn cache_dir() -> PathBuf {
-    crate::update::data_dir().join("thumbs")
+    crate::paths::data_dir().join("thumbs")
 }
 
 fn cache_key(path: &str, size: u64, mtime: i64) -> String {
@@ -550,7 +550,7 @@ mod tests {
 
     #[test]
     fn renders_sample_plate() {
-        let d = dxf::parse(include_bytes!("../examples/sample-plate.dxf")).unwrap();
+        let d = dxf::parse(include_bytes!("../../../examples/sample-plate.dxf")).unwrap();
         let img = render(&d, SMALL).unwrap();
         assert_eq!((img.w, img.h), (SMALL, SMALL));
         // Something other than background was drawn.
