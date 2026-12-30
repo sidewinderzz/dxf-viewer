@@ -5,7 +5,13 @@ set -euxo pipefail
 OUT="$1"; APK="$2"; DWG="$3"; ID=io.github.sidewinderzz.dxfviewer
 here="$(cd "$(dirname "$0")" && pwd)"
 rm -rf "$OUT"; mkdir -p "$OUT"
-trap 'adb logcat -d -t 3000 | grep -iE "chromium|AndroidRuntime|dxfviewer" > "$OUT/log.txt" || true' EXIT
+# The whole run, with Android's own record of why a process ended (am_crash, am_kill, am_proc_died).
+save_log() {
+  adb logcat -d -b main,system,crash,events | grep -iE "chromium|FATAL|AndroidRuntime: |DEBUG +:|dxfviewer|webview|am_(crash|kill|proc_died|anr)|lowmemorykiller" \
+    | grep -vE "nativeloader|com.android.internal.os.RuntimeInit uid|boot image|lock profiling|uiautomator.Launcher|Shutting down VM" | tail -1500 > "$OUT/log.txt" || true
+}
+trap save_log EXIT
+adb logcat -G 16M || true; adb logcat -c || true
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 # Waits until the screen has the text, and says where it is: "x y".
 find_text() {
@@ -35,7 +41,7 @@ find_text "plate.dwg"; find_text "gusset.svg"; sleep 4; shot 2-list
 
 # 3. DXF, DWG and SVG open and show the right size.
 for f in plate.dxf plate.dwg; do
-  tap "$f"; find_text "7.874 × 4.724 in"; sleep 1; shot "3-$f"
+  tap "$f"; sleep 1; shot tapped; find_text "7.874 × 4.724 in"; sleep 1; shot "3-$f"; rm -f "$OUT/tapped.png"
   adb shell input keyevent KEYCODE_BACK
 done
 tap "gusset.svg"; find_text "5.500 × 3.500 in"; sleep 1; shot 3-gusset.svg

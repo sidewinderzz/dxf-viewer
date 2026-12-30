@@ -498,7 +498,7 @@ function drawingPanel() {
   const i = doc.info, e = i.ext, body = [];
   if (guessed()) {
     body.push(i.svg
-      ? el('p', { className: 'warnbox', textContent: 'This SVG does not say how big it is in inches or mm, so sizes are a guess. If you know one real dimension, pick the line below that makes it right.' })
+      ? el('p', { className: 'warnbox', textContent: 'This SVG does not say how big it is in inches or mm, so sizes are a guess. If you know one real dimension, change “Read as” until it matches.' })
       : el('p', { className: 'warnbox', textContent: 'This file does not say what units it is in.' + (i.imperial && set.unitless === 'mm' ? ' It is marked imperial, so it may be inches.' : '') }));
     body.push(i.svg
       ? choice('Read as', pickList([['96', '96 dots per inch (Inkscape, web)'], ['72', '72 dots per inch (Illustrator)'], ['90', '90 dots per inch (old Inkscape)'], ['mm', '1 dot is 1 mm'], ['in', '1 dot is 1 inch']], String(set.px), (x) => { set.px = x; unitsChanged(); facts(); }))
