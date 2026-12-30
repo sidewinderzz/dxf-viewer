@@ -13,3 +13,4 @@ restore.txt
 .idea/
 .claude/
 Thumbs.db
+/android/assets/engine.wasm

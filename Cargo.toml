@@ -8,7 +8,10 @@ repository = "https://github.com/sidewinderzz/dxf-viewer"
 build = "build.rs"
 
 [workspace]
-members = ["crates/dxfview-core"]
+members = ["crates/dxfview-core", "crates/dxfview-mobile"]
+# The PC app is what `cargo build` / `cargo test` mean by default; the Android library is built
+# by android/build-wasm.sh.
+default-members = ["."]
 
 [dependencies]
 dxfview-core = { path = "crates/dxfview-core" }
@@ -46,3 +49,10 @@ codegen-units = 256
 opt-level = 3
 [profile.fast.build-override]
 opt-level = 3
+
+# The reader inside the Android app (WebAssembly): fast, but small enough for a phone download.
+[profile.mobile]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
+panic = "abort"

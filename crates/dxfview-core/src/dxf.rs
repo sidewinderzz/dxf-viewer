@@ -39,7 +39,7 @@ impl Prim {
     pub fn ellipse_at(c: V2, u: V2, v: V2, t: f64) -> V2 {
         c + u * t.cos() + v * t.sin()
     }
-    fn bbox(&self) -> (V2, V2) {
+    pub fn bbox(&self) -> (V2, V2) {
         let mut lo = v2(f64::INFINITY, f64::INFINITY);
         let mut hi = v2(f64::NEG_INFINITY, f64::NEG_INFINITY);
         let mut add = |p: V2| {
