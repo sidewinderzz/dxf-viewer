@@ -1,62 +1,204 @@
-12-30 16:45:47.883  6147  6147 D AndroidRuntime: Shutting down VM
-12-30 16:45:49.780  6172  6172 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-30 16:45:49.782  6172  6172 I AndroidRuntime: Using default boot image
-12-30 16:45:49.782  6172  6172 I AndroidRuntime: Leaving lock profiling enabled
-12-30 16:45:49.827  6172  6172 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
-12-30 16:45:49.852  6172  6172 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-30 16:45:50.888  6172  6172 D AndroidRuntime: Shutting down VM
-12-30 16:45:52.822  6192  6192 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-30 16:45:52.825  6192  6192 I AndroidRuntime: Using default boot image
-12-30 16:45:52.825  6192  6192 I AndroidRuntime: Leaving lock profiling enabled
-12-30 16:45:52.869  6192  6192 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
-12-30 16:45:52.890  6192  6192 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-30 16:45:54.187  6192  6192 D AndroidRuntime: Shutting down VM
-12-30 16:45:56.086  6234  6234 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-30 16:45:56.089  6234  6234 I AndroidRuntime: Using default boot image
-12-30 16:45:56.089  6234  6234 I AndroidRuntime: Leaving lock profiling enabled
-12-30 16:45:56.131  6234  6234 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
-12-30 16:45:56.151  6234  6234 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-30 16:45:57.174  6234  6234 D AndroidRuntime: Shutting down VM
-12-30 16:45:58.099  4721  5712 I cr_CronetUrlRequestContext: destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@71e2495
-12-30 16:45:59.071  6271  6271 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-30 16:45:59.074  6271  6271 I AndroidRuntime: Using default boot image
-12-30 16:45:59.074  6271  6271 I AndroidRuntime: Leaving lock profiling enabled
-12-30 16:45:59.117  6271  6271 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
-12-30 16:45:59.138  6271  6271 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-30 16:46:00.165  6271  6271 D AndroidRuntime: Shutting down VM
-12-30 16:46:02.064  6293  6293 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-30 16:46:02.066  6293  6293 I AndroidRuntime: Using default boot image
-12-30 16:46:02.066  6293  6293 I AndroidRuntime: Leaving lock profiling enabled
-12-30 16:46:02.108  6293  6293 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
-12-30 16:46:02.129  6293  6293 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-30 16:46:03.149  6293  6293 D AndroidRuntime: Shutting down VM
-12-30 16:46:05.064  6316  6316 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-30 16:46:05.067  6316  6316 I AndroidRuntime: Using default boot image
-12-30 16:46:05.067  6316  6316 I AndroidRuntime: Leaving lock profiling enabled
-12-30 16:46:05.111  6316  6316 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
-12-30 16:46:05.133  6316  6316 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-30 16:46:06.160  6316  6316 D AndroidRuntime: Shutting down VM
-12-30 16:46:08.063  6335  6335 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-30 16:46:08.066  6335  6335 I AndroidRuntime: Using default boot image
-12-30 16:46:08.066  6335  6335 I AndroidRuntime: Leaving lock profiling enabled
-12-30 16:46:08.109  6335  6335 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
-12-30 16:46:08.131  6335  6335 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-30 16:46:09.165  6335  6335 D AndroidRuntime: Shutting down VM
-12-30 16:46:11.061  6354  6354 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-30 16:46:11.063  6354  6354 I AndroidRuntime: Using default boot image
-12-30 16:46:11.063  6354  6354 I AndroidRuntime: Leaving lock profiling enabled
-12-30 16:46:11.105  6354  6354 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
-12-30 16:46:11.126  6354  6354 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-30 16:46:12.159  6354  6354 D AndroidRuntime: Shutting down VM
-12-30 16:46:14.062  6379  6379 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-30 16:46:14.064  6379  6379 I AndroidRuntime: Using default boot image
-12-30 16:46:14.064  6379  6379 I AndroidRuntime: Leaving lock profiling enabled
-12-30 16:46:14.105  6379  6379 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
-12-30 16:46:14.126  6379  6379 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-30 16:46:15.147  6379  6379 D AndroidRuntime: Shutting down VM
-12-30 16:46:17.046  6442  6442 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-30 16:46:17.048  6442  6442 I AndroidRuntime: Using default boot image
-12-30 16:46:17.048  6442  6442 I AndroidRuntime: Leaving lock profiling enabled
-12-30 16:46:17.094  6442  6442 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
-12-30 16:46:17.116  6442  6442 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
-12-30 16:46:18.140  6442  6442 D AndroidRuntime: Shutting down VM
+12-30 16:51:26.959   520   548 I am_proc_start: [0,959,1037,WebViewLoader-x86_64,,]
+12-30 16:51:26.987   520   533 I am_proc_bound: [0,959,WebViewLoader-x86_64]
+12-30 16:51:27.025   520   533 I am_proc_died: [0,959,WebViewLoader-x86_64,-700,0]
+12-30 16:51:36.810   520   548 I am_proc_start: [0,2700,10149,com.android.chrome,service,{com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabsConnectionService}]
+12-30 16:51:36.961   520   548 I am_proc_start: [0,2712,10134,com.google.android.webview:webview_service,service,{com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}]
+12-30 16:51:37.114   520  2731 I am_anr  : [0,1082,com.google.android.apps.nexuslauncher,885767749,Input dispatching timed out (Application does not have a focused window)]
+12-30 16:51:37.726   520   884 I am_proc_bound: [0,2712,com.google.android.webview:webview_service]
+12-30 16:51:40.364   520   570 V BackupManagerService: [UserID:0] restoreAtInstall pkg=io.github.sidewinderzz.dxfviewer token=1 restoreSet=0
+12-30 16:51:40.793   824   824 D NavigationModeController:     /product/overlay/GoogleWebViewOverlay.apk
+12-30 16:51:41.094   520   520 I notification_cancel_all: [1000,520,io.github.sidewinderzz.dxfviewer,0,0,0,5,NULL]
+12-30 16:51:41.145   520   793 I SdkSandboxManager: No SDKs used. Skipping SDK data reconcilation for CallingInfo{mUid=10192, mPackageName='io.github.sidewinderzz.dxfviewer, mAppProcessToken='null'}
+12-30 16:51:41.207  1044  1044 D CarrierSvcBindHelper: onPackageAdded: io.github.sidewinderzz.dxfviewer
+12-30 16:51:41.225   825   825 I SafetyLabelChangedBroadcastReceiver: received broadcast packageName: io.github.sidewinderzz.dxfviewer, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+12-30 16:51:41.325  1044  1351 D ImsResolver: maybeAddedImsService, packageName: io.github.sidewinderzz.dxfviewer
+12-30 16:51:41.549   520   899 I wm_create_activity: [0,100194000,8,io.github.sidewinderzz.dxfviewer/.MainActivity,NULL,NULL,NULL,268435456]
+12-30 16:51:41.662   520   899 V SplashScreenExceptionList: SplashScreen checking exception for package io.github.sidewinderzz.dxfviewer (target sdk:35) -> false
+12-30 16:51:41.663   520   899 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.sidewinderzz.dxfviewer/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-30 16:51:41.665   824   853 V WindowManagerShell: Transition requested: android.os.BinderProxy@81a1752 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=io.github.sidewinderzz.dxfviewer/.MainActivity } baseActivity=ComponentInfo{io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity} topActivity=ComponentInfo{io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity} origActivity=null realActivity=ComponentInfo{io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity} numActivities=1 lastActiveTime=36998 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@1a31a23} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 128 - 0, 0) topActivityInfo=ActivityInfo{e7afb20 io.github.sidewinderzz.dxfviewer.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-30 16:51:41.925   520   548 I am_proc_start: [0,3305,10192,io.github.sidewinderzz.dxfviewer,next-top-activity,{io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity}]
+12-30 16:51:41.926   520   548 I ActivityManager: Start proc 3305:io.github.sidewinderzz.dxfviewer/u0a192 for next-top-activity {io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity}
+12-30 16:51:41.953  3305  3305 I derzz.dxfviewer: Using CollectorTypeCC GC.
+12-30 16:51:41.954  3305  3305 W derzz.dxfviewer: Unexpected CPU variant for x86: x86_64.
+12-30 16:51:41.954  3305  3305 W derzz.dxfviewer: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-30 16:51:41.968  3305  3305 E derzz.dxfviewer: Not starting debugger since process cannot load the jdwp agent.
+12-30 16:51:42.071   520   588 D CoreBackPreview: Window{9990807 u0 Splash Screen io.github.sidewinderzz.dxfviewer}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@d53fad8, mPriority=0, mIsAnimationCallback=false}
+12-30 16:51:42.126   520  2048 I am_proc_bound: [0,3305,io.github.sidewinderzz.dxfviewer]
+12-30 16:51:42.143   520  2048 I wm_restart_activity: [0,100194000,8,io.github.sidewinderzz.dxfviewer/.MainActivity]
+12-30 16:51:42.144   520  2048 I wm_set_resumed_activity: [0,io.github.sidewinderzz.dxfviewer/.MainActivity,minimalResumeActivityLocked - onActivityStateChanged]
+12-30 16:51:42.174  3305  3305 W ziparchive: Unable to open '/data/app/~~3LQS5d5j9OhyWT5fjBVoRQ==/io.github.sidewinderzz.dxfviewer-sNcw4IL8nWwP0exqUmJrhA==/base.dm': No such file or directory
+12-30 16:51:42.174  3305  3305 W ziparchive: Unable to open '/data/app/~~3LQS5d5j9OhyWT5fjBVoRQ==/io.github.sidewinderzz.dxfviewer-sNcw4IL8nWwP0exqUmJrhA==/base.dm': No such file or directory
+12-30 16:51:42.216  3305  3305 V GraphicsEnvironment: ANGLE GameManagerService for io.github.sidewinderzz.dxfviewer: false
+12-30 16:51:42.216  3305  3305 V GraphicsEnvironment: io.github.sidewinderzz.dxfviewer is not listed in per-application setting
+12-30 16:51:42.411  3305  3305 I WebViewFactory: Loading com.google.android.webview version 113.0.5672.136 (code 567263637)
+12-30 16:51:42.413  3305  3305 W derzz.dxfviewer: Entry not found
+12-30 16:51:42.558  3305  3417 I cr_VariationsUtils: Failed reading seed file "/data/user/0/io.github.sidewinderzz.dxfviewer/app_webview/variations_seed_new"
+12-30 16:51:42.558  3305  3417 I cr_VariationsUtils: Failed reading seed file "/data/user/0/io.github.sidewinderzz.dxfviewer/app_webview/variations_seed"
+12-30 16:51:42.690   520   537 V WindowManager: Sent Transition #7 createdAt=12-30 16:51:41.466 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=io.github.sidewinderzz.dxfviewer/.MainActivity } baseActivity=ComponentInfo{io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity} topActivity=ComponentInfo{io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity} origActivity=null realActivity=ComponentInfo{io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity} numActivities=1 lastActiveTime=36998 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{f749c1b Task{14706c9 #8 type=standard A=10192:io.github.sidewinderzz.dxfviewer}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 128 - 0, 0) topActivityInfo=ActivityInfo{418e1b8 io.github.sidewinderzz.dxfviewer.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-30 16:51:42.690   520   537 V WindowManager:     info={id=7 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{f749c1b Task{14706c9 #8 type=standard A=10192:io.github.sidewinderzz.dxfviewer}}} m=OPEN f=NONE leash=Surface(name=Task=8)/@0x4054156 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0},{WCT{RemoteToken{fae5b91 Task{4809018 #1 type=home}}} m=TO_BACK f=SHOW_WALLPAPER leash=Surface(name=Task=1)/@0x5eab46a sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0}]}
+12-30 16:51:42.794   520   547 D SystemServerTimingAsync: ssm.onUnlockedUser-0_com.android.server.webkit.WebViewUpdateService
+12-30 16:51:42.794   520   547 V SystemServerTimingAsync: ssm.onUnlockedUser-0_com.android.server.webkit.WebViewUpdateService took to complete: 0ms
+12-30 16:51:42.831  3305  3442 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-30 16:51:42.911   520   548 I am_proc_start: [0,3466,99000,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,,{io.github.sidewinderzz.dxfviewer/org.chromium.content.app.SandboxedProcessService0:0}]
+12-30 16:51:42.911   520   548 I ActivityManager: Start proc 3466:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {io.github.sidewinderzz.dxfviewer/org.chromium.content.app.SandboxedProcessService0:0}
+12-30 16:51:43.038  3305  3305 I wm_on_create_called: [100194000,io.github.sidewinderzz.dxfviewer.MainActivity,performCreate,637]
+12-30 16:51:43.038  3305  3305 I wm_on_start_called: [100194000,io.github.sidewinderzz.dxfviewer.MainActivity,handleStartActivity,0]
+12-30 16:51:43.042  3305  3305 I wm_on_resume_called: [100194000,io.github.sidewinderzz.dxfviewer.MainActivity,RESUME_ACTIVITY,0]
+12-30 16:51:43.147  3305  3305 I wm_on_top_resumed_gained_called: [100194000,io.github.sidewinderzz.dxfviewer.MainActivity,topStateChangedWhenResumed]
+12-30 16:51:43.218   520   884 D CoreBackPreview: Window{f38c9ba u0 io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@57b9a1b, mPriority=0, mIsAnimationCallback=false}
+12-30 16:51:43.241   520  2804 I am_proc_bound: [0,3466,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0]
+12-30 16:51:43.243   520   541 I input_focus: [Focus request f38c9ba io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity,reason=UpdateInputWindows]
+12-30 16:51:43.251  1044  1044 D CarrierSvcBindHelper: onPackageModified: io.github.sidewinderzz.dxfviewer
+12-30 16:51:43.264  1044  1351 D ImsResolver: maybeAddedImsService, packageName: io.github.sidewinderzz.dxfviewer
+12-30 16:51:43.340  3466  3466 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-30 16:51:43.513   520   537 W ziparchive: Unable to open '/data/app/~~3LQS5d5j9OhyWT5fjBVoRQ==/io.github.sidewinderzz.dxfviewer-sNcw4IL8nWwP0exqUmJrhA==/base.dm': No such file or directory
+12-30 16:51:43.513   520   537 I sysui_multi_action: [319,866,321,862,322,2098,325,36,757,761,758,7,759,1,806,io.github.sidewinderzz.dxfviewer,871,io.github.sidewinderzz.dxfviewer.MainActivity,904,com.android.shell,905,0,945,714,1320,12,1321,1]
+12-30 16:51:43.513   520   537 I wm_activity_launch_time: [0,100194000,io.github.sidewinderzz.dxfviewer/.MainActivity,2098]
+12-30 16:51:43.513   520   537 I ActivityTaskManager: Displayed io.github.sidewinderzz.dxfviewer/.MainActivity for user 0: +2s98ms
+12-30 16:51:43.560   520   614 I input_focus: [Focus entering f38c9ba io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity (server),reason=Window became focusable. Previous reason: NOT_VISIBLE]
+12-30 16:51:43.566   520  2116 W InputManager-JNI: Input channel object '9990807 Splash Screen io.github.sidewinderzz.dxfviewer (client)' was disposed without first being removed with the input manager!
+12-30 16:51:43.620   520  2065 I ImeTracker: io.github.sidewinderzz.dxfviewer:c658fe52: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-30 16:51:43.620   520  2065 I ImeTracker: io.github.sidewinderzz.dxfviewer:c658fe52: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-30 16:51:43.639  1541  1541 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=io.github.sidewinderzz.dxfviewer fieldId=0 fieldName=null extras=null}, false)
+12-30 16:51:44.468   520   548 I am_proc_start: [0,3606,10134,com.google.android.webview:webview_apk,service,{com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}]
+12-30 16:51:44.468   520   548 I ActivityManager: Start proc 3606:com.google.android.webview:webview_apk/u0a134 for service {com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+12-30 16:51:44.566  3606  3606 I iew:webview_apk: Using CollectorTypeCC GC.
+12-30 16:51:44.567  3606  3606 W iew:webview_apk: Unexpected CPU variant for x86: x86_64.
+12-30 16:51:44.567  3606  3606 W iew:webview_apk: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-30 16:51:44.656  3606  3606 E iew:webview_apk: Not starting debugger since process cannot load the jdwp agent.
+12-30 16:51:44.920   520   884 I am_proc_bound: [0,3606,com.google.android.webview:webview_apk]
+12-30 16:51:45.048  3606  3606 W iew:webview_apk: Entry not found
+12-30 16:51:45.200  3606  3606 V GraphicsEnvironment: ANGLE GameManagerService for com.google.android.webview: false
+12-30 16:51:45.200  3606  3606 V GraphicsEnvironment: com.google.android.webview is not listed in per-application setting
+12-30 16:51:45.267  3606  3606 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:webview_apk
+12-30 16:51:45.580   520  2731 I am_kill : [0,1082,com.google.android.apps.nexuslauncher,100,bg anr]
+12-30 16:51:45.672   520  2289 I am_proc_died: [0,1082,com.google.android.apps.nexuslauncher,100,5]
+12-30 16:51:45.840  3606  3644 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:48)
+12-30 16:51:46.219  1603  1603 I AiAiEcho: AppFetcherImplV2 updateApps package:[io.github.sidewinderzz.dxfviewer], userId:[0], reason:[package is added.].
+12-30 16:51:47.068   520   570 I am_kill : [0,3852,com.android.intentresolver,0,change com.android.intentresolver]
+12-30 16:51:47.236   520   570 I am_kill : [0,3876,com.android.nfc,0,change com.android.nfc]
+12-30 16:51:48.069   520  3981 D SystemServerTimingAsync: ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.webkit.WebViewUpdateService
+12-30 16:51:48.069   520  3981 V SystemServerTimingAsync: ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.webkit.WebViewUpdateService took to complete: 0ms
+12-30 16:51:48.129  1603  1603 I AiAiEcho: AppFetcherImpl onPackageChanged io.github.sidewinderzz.dxfviewer.
+12-30 16:51:48.133  1603  3373 I AiAiEcho: AppIndexer Package:[io.github.sidewinderzz.dxfviewer] UserProfile:[0] Enabled:[true].
+12-30 16:51:48.133  1603  3373 I AiAiEcho: AppFetcherImplV2 updateApps package:[io.github.sidewinderzz.dxfviewer], userId:[0], reason:[package is updated.].
+12-30 16:51:48.372   520   570 I am_kill : [0,2267,com.google.android.gm,0,change com.google.android.gm]
+12-30 16:51:50.685   520   570 I am_kill : [0,4142,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
+12-30 16:51:50.688  3682  3792 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity}
+12-30 16:51:51.631  1736  3358 D MediaGrants: Removed 0 media_grants for 0 user for io.github.sidewinderzz.dxfviewer. Reason: Mode changed: android:read_external_storage
+12-30 16:51:51.647   520  2784 I ActivityManager: Force stopping io.github.sidewinderzz.dxfviewer appid=10192 user=0: from pid 4308
+12-30 16:51:51.652   520  2784 I ActivityManager: Killing 3305:io.github.sidewinderzz.dxfviewer/u0a192 (adj 0): stop io.github.sidewinderzz.dxfviewer due to from pid 4308
+12-30 16:51:51.652   520  2784 I am_kill : [0,3305,io.github.sidewinderzz.dxfviewer,0,stop io.github.sidewinderzz.dxfviewer due to from pid 4308]
+12-30 16:51:51.660   520  2784 I ActivityManager: Killing 3466:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a192i0 (adj 0): isolated not needed
+12-30 16:51:51.660   520  2784 I am_kill : [0,3466,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,isolated not needed]
+12-30 16:51:51.661   520  2784 W ActivityTaskManager: Force removing ActivityRecord{5f8d6d0 u0 io.github.sidewinderzz.dxfviewer/.MainActivity t8 f}}: app died, no saved state
+12-30 16:51:51.661   520  2784 I wm_finish_activity: [0,100194000,8,io.github.sidewinderzz.dxfviewer/.MainActivity,proc died without state saved]
+12-30 16:51:51.664   824   853 V WindowManagerShell: Transition requested: android.os.BinderProxy@b4a9b10 TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=false baseIntent=Intent { flg=0x10000000 cmp=io.github.sidewinderzz.dxfviewer/.MainActivity } baseActivity=null topActivity=null origActivity=null realActivity=ComponentInfo{io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity} numActivities=0 lastActiveTime=37479 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@8631609} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 128 - 0, 0) topActivityInfo=null launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-30 16:51:51.695   520  2289 I ImeTracker: io.github.sidewinderzz.dxfviewer:dc667ed1: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_REMOVE_CLIENT
+12-30 16:51:51.695   520  2289 I ImeTracker: io.github.sidewinderzz.dxfviewer:dc667ed1: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-30 16:51:51.698   520  2335 I WindowManager: WIN DEATH: Window{f38c9ba u0 io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity}
+12-30 16:51:51.698   520  2335 W InputManager-JNI: Input channel object 'f38c9ba io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity (client)' was disposed without first being removed with the input manager!
+12-30 16:51:51.717   520  1688 I am_proc_died: [0,3466,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,10]
+12-30 16:51:51.722   520  1974 V ActivityManager: Got obituary of 3305:io.github.sidewinderzz.dxfviewer
+12-30 16:51:51.755   520   541 W WindowManager: Failed to deliver inset control state change to w=Window{f38c9ba u0 io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity EXITING}
+12-30 16:51:51.858   520  2784 I wm_create_activity: [0,191077017,9,io.github.sidewinderzz.dxfviewer/.MainActivity,NULL,NULL,NULL,268435456]
+12-30 16:51:51.858   520  2784 V SplashScreenExceptionList: SplashScreen checking exception for package io.github.sidewinderzz.dxfviewer (target sdk:35) -> false
+12-30 16:51:51.858   520  2784 I ActivityTaskManager: Add Task{14706c9 #8 type=standard A=10192:io.github.sidewinderzz.dxfviewer} to hidden list because adding Task{51a756a #9 type=standard A=10192:io.github.sidewinderzz.dxfviewer}
+12-30 16:51:51.860   520  2784 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.sidewinderzz.dxfviewer/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-30 16:51:51.871   520  2689 D CoreBackPreview: Window{5b503d1 u0 Splash Screen io.github.sidewinderzz.dxfviewer}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@9350c0d, mPriority=0, mIsAnimationCallback=false}
+12-30 16:51:51.932   520   548 I am_proc_start: [0,4346,10192,io.github.sidewinderzz.dxfviewer,next-top-activity,{io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity}]
+12-30 16:51:51.932   520   548 I ActivityManager: Start proc 4346:io.github.sidewinderzz.dxfviewer/u0a192 for next-top-activity {io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity}
+12-30 16:51:52.043  1044  1044 D CarrierSvcBindHelper: onHandleForceStop: [io.github.sidewinderzz.dxfviewer]
+12-30 16:51:52.056  4346  4346 I derzz.dxfviewer: Using CollectorTypeCC GC.
+12-30 16:51:52.057  4346  4346 W derzz.dxfviewer: Unexpected CPU variant for x86: x86_64.
+12-30 16:51:52.057  4346  4346 W derzz.dxfviewer: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-30 16:51:52.083  4346  4346 E derzz.dxfviewer: Not starting debugger since process cannot load the jdwp agent.
+12-30 16:51:52.141   520  1974 I am_proc_bound: [0,4346,io.github.sidewinderzz.dxfviewer]
+12-30 16:51:52.207  1045  1065 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.deviceinfo.legal.WebViewLicensePreferenceController
+12-30 16:51:52.243  4346  4346 W ziparchive: Unable to open '/data/app/~~3LQS5d5j9OhyWT5fjBVoRQ==/io.github.sidewinderzz.dxfviewer-sNcw4IL8nWwP0exqUmJrhA==/base.dm': No such file or directory
+12-30 16:51:52.243  4346  4346 W ziparchive: Unable to open '/data/app/~~3LQS5d5j9OhyWT5fjBVoRQ==/io.github.sidewinderzz.dxfviewer-sNcw4IL8nWwP0exqUmJrhA==/base.dm': No such file or directory
+12-30 16:51:52.285  4346  4346 V GraphicsEnvironment: ANGLE GameManagerService for io.github.sidewinderzz.dxfviewer: false
+12-30 16:51:52.285  4346  4346 V GraphicsEnvironment: io.github.sidewinderzz.dxfviewer is not listed in per-application setting
+12-30 16:51:52.359   520   540 I wm_restart_activity: [0,191077017,9,io.github.sidewinderzz.dxfviewer/.MainActivity]
+12-30 16:51:52.361   520   540 I wm_set_resumed_activity: [0,io.github.sidewinderzz.dxfviewer/.MainActivity,minimalResumeActivityLocked - onActivityStateChanged]
+12-30 16:51:52.474   520   540 W WindowManager: Failed to deliver inset control state change to w=Window{f38c9ba u0 io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity EXITING}
+12-30 16:51:52.516   520   905 W WindowManager: Exception thrown during dispatchAppVisibility Window{f38c9ba u0 io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity EXITING}
+12-30 16:51:52.517   520   905 W WindowManager: Failed to deliver inset control state change to w=Window{f38c9ba u0 io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity EXITING}
+12-30 16:51:52.526   520   905 I wm_task_removed: [8,8,0,removeChild, last child = ActivityRecord{5f8d6d0 u0 io.github.sidewinderzz.dxfviewer/.MainActivity t-1 f}} in Task{14706c9 #8 type=standard A=10192:io.github.sidewinderzz.dxfviewer}]
+12-30 16:51:52.583  4346  4346 I WebViewFactory: Loading com.google.android.webview version 113.0.5672.136 (code 567263637)
+12-30 16:51:52.588  4346  4346 W derzz.dxfviewer: Entry not found
+12-30 16:51:52.598   520   520 I notification_cancel_all: [1000,520,io.github.sidewinderzz.dxfviewer,0,0,0,5,NULL]
+12-30 16:51:52.739   520   548 I am_proc_start: [0,4418,99001,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,,{io.github.sidewinderzz.dxfviewer/org.chromium.content.app.SandboxedProcessService0:0}]
+12-30 16:51:52.739   520   548 I ActivityManager: Start proc 4418:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i1 for  {io.github.sidewinderzz.dxfviewer/org.chromium.content.app.SandboxedProcessService0:0}
+12-30 16:51:52.853   520   909 I am_proc_bound: [0,4418,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0]
+12-30 16:51:52.876  4418  4418 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-30 16:51:52.885  4346  4424 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-30 16:51:52.958  4346  4346 I wm_on_create_called: [191077017,io.github.sidewinderzz.dxfviewer.MainActivity,performCreate,410]
+12-30 16:51:52.959  4346  4346 I wm_on_start_called: [191077017,io.github.sidewinderzz.dxfviewer.MainActivity,handleStartActivity,0]
+12-30 16:51:52.962  4346  4346 I wm_on_resume_called: [191077017,io.github.sidewinderzz.dxfviewer.MainActivity,RESUME_ACTIVITY,0]
+12-30 16:51:53.010  4346  4346 I wm_on_top_resumed_gained_called: [191077017,io.github.sidewinderzz.dxfviewer.MainActivity,topStateChangedWhenResumed]
+12-30 16:51:53.015   520   537 V WindowManager: Sent Transition #8 createdAt=12-30 16:51:51.661 via request=TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=false baseIntent=Intent { flg=0x10000000 cmp=io.github.sidewinderzz.dxfviewer/.MainActivity } baseActivity=null topActivity=null origActivity=null realActivity=ComponentInfo{io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity} numActivities=0 lastActiveTime=37479 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{f749c1b Task{14706c9 #8 type=standard A=10192:io.github.sidewinderzz.dxfviewer}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 128 - 0, 0) topActivityInfo=null launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-30 16:51:53.015   520   537 V WindowManager:     info={id=8 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{9efb6c8 Task{51a756a #9 type=standard A=10192:io.github.sidewinderzz.dxfviewer}}} m=OPEN f=MOVE_TO_TOP leash=Surface(name=Task=9)/@0xdb78bad sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0},{WCT{RemoteToken{f749c1b Task{14706c9 #8 type=standard A=10192:io.github.sidewinderzz.dxfviewer}}} m=CLOSE f=NONE leash=Surface(name=Task=8)/@0x4054156 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0}]}
+12-30 16:51:53.018   520  1811 D CoreBackPreview: Window{eea4a4e u0 io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@2f9649d, mPriority=0, mIsAnimationCallback=false}
+12-30 16:51:53.032   520   541 I input_focus: [Focus request eea4a4e io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity,reason=UpdateInputWindows]
+12-30 16:51:53.625   520   537 W ziparchive: Unable to open '/data/app/~~3LQS5d5j9OhyWT5fjBVoRQ==/io.github.sidewinderzz.dxfviewer-sNcw4IL8nWwP0exqUmJrhA==/base.dm': No such file or directory
+12-30 16:51:53.626   520   537 I sysui_multi_action: [319,623,321,32,322,1775,325,47,757,761,758,7,759,1,806,io.github.sidewinderzz.dxfviewer,871,io.github.sidewinderzz.dxfviewer.MainActivity,904,com.android.shell,905,0,945,291,1320,12,1321,1]
+12-30 16:51:53.628   520   537 I wm_activity_launch_time: [0,191077017,io.github.sidewinderzz.dxfviewer/.MainActivity,1775]
+12-30 16:51:53.628   520   537 I ActivityTaskManager: Displayed io.github.sidewinderzz.dxfviewer/.MainActivity for user 0: +1s775ms
+12-30 16:51:53.642   520   614 I input_focus: [Focus entering eea4a4e io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity (server),reason=Window became focusable. Previous reason: NOT_VISIBLE]
+12-30 16:51:53.647   520   813 D CoreBackPreview: Window{5b503d1 u0 Splash Screen io.github.sidewinderzz.dxfviewer EXITING}: Setting back callback null
+12-30 16:51:53.647   520  1811 W InputManager-JNI: Input channel object '5b503d1 Splash Screen io.github.sidewinderzz.dxfviewer (client)' was disposed without first being removed with the input manager!
+12-30 16:51:53.741   520  1980 I ImeTracker: io.github.sidewinderzz.dxfviewer:9de552a9: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-30 16:51:53.741   520  1980 I ImeTracker: io.github.sidewinderzz.dxfviewer:9de552a9: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-30 16:51:53.767  1541  1541 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=io.github.sidewinderzz.dxfviewer fieldId=0 fieldName=null extras=null}, false)
+12-30 16:51:56.576   520   603 D ActivityManager: freezing 3606 com.google.android.webview:webview_apk
+12-30 16:51:56.665   520   603 I am_freeze: [3606,com.google.android.webview:webview_apk]
+12-30 16:51:56.681   520   603 I am_compact: [3606,com.google.android.webview:webview_apk,ANON,100596,78196,21684,29736,-1144,0,-1144,1144,17,SOME,0,999,19,93924,-1564]
+12-30 16:51:58.831   520   546 I am_pss  : [4346,10192,io.github.sidewinderzz.dxfviewer,61144064,38805504,369664,193957888,2,2,3]
+12-30 16:51:58.855   520   546 I am_pss  : [4418,99001,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,76875776,59920384,647168,172625920,2,3,3]
+12-30 16:51:59.374   520   546 I am_pss  : [2712,10134,com.google.android.webview:webview_service,7463936,3514368,1628160,84680704,2,19,2]
+12-30 16:51:59.966   520   546 I am_pss  : [3606,10134,com.google.android.webview:webview_apk,16248832,237568,6458368,106041344,2,19,1]
+12-30 16:52:01.708  1447  4659 I BlockstoreStorage: Clearing Blockstore Data for package io.github.sidewinderzz.dxfviewer [CONTEXT service_id=258 ]
+12-30 16:52:01.738  1402  4936 I FontLog : Package io.github.sidewinderzz.dxfviewer has no metadata [CONTEXT service_id=132 ]
+12-30 16:52:03.652   520   603 D ActivityManager: freezing 2712 com.google.android.webview:webview_service
+12-30 16:52:03.653   520   603 I am_freeze: [2712,com.google.android.webview:webview_service]
+12-30 16:52:03.658   520   603 I am_compact: [2712,com.google.android.webview:webview_service,ANON,79280,55128,23432,25668,-2588,0,-2588,2588,6,SOME,0,935,19,106532,-92]
+12-30 16:52:05.813  1402  1473 I HeterodyneSyncScheduler: Scheduling Phenotype for a PhenotypeSyncImmediately(6, org.chromium.net.cronet) one off with window [1, 2] in seconds [CONTEXT service_id=51 ]
+12-30 16:52:08.572   520   546 I am_pss  : [4346,10192,io.github.sidewinderzz.dxfviewer,51340288,16183296,18960384,159260672,0,2,3]
+12-30 16:52:09.529   520   548 I am_proc_start: [0,5256,10134,com.google.android.webview,broadcast,{com.google.android.webview/com.google.android.libraries.phenotype.client.stable.PhenotypeUpdateBackgroundBroadcastReceiver}]
+12-30 16:52:09.529   520   548 I ActivityManager: Start proc 5256:com.google.android.webview/u0a134 for broadcast {com.google.android.webview/com.google.android.libraries.phenotype.client.stable.PhenotypeUpdateBackgroundBroadcastReceiver}
+12-30 16:52:09.533  5256  5256 I android.webview: Using CollectorTypeCC GC.
+12-30 16:52:09.534  5256  5256 W android.webview: Unexpected CPU variant for x86: x86_64.
+12-30 16:52:09.534  5256  5256 W android.webview: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-30 16:52:09.538  5256  5256 E android.webview: Not starting debugger since process cannot load the jdwp agent.
+12-30 16:52:09.542   520   588 I am_proc_bound: [0,5256,com.google.android.webview]
+12-30 16:52:09.572  5256  5256 W android.webview: Entry not found
+12-30 16:52:09.594  5256  5256 V GraphicsEnvironment: ANGLE GameManagerService for com.google.android.webview: false
+12-30 16:52:09.594  5256  5256 V GraphicsEnvironment: com.google.android.webview is not listed in per-application setting
+12-30 16:52:09.598  5256  5256 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview
+12-30 16:52:09.815   520   614 I input_interaction: Interaction with: eea4a4e io.github.sidewinderzz.dxfviewer/io.github.sidewinderzz.dxfviewer.MainActivity (server), [Gesture Monitor] swipe-up (server), [Gesture Monitor] edge-swipe (server), PointerEventDispatcher0 (server), 
+12-30 16:52:09.882  1541  1541 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x12000000 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=io.github.sidewinderzz.dxfviewer fieldId=0 fieldName=null extras=null}, false)
+12-30 16:52:10.413  4346  4346 I chromium: [INFO:CONSOLE(186)] "RangeError: WebAssembly.Instance is disallowed on the main thread, if the buffer size is larger than 4KB. Use WebAssembly.instantiate.", source: https://app.invalid/app.js (186)
+12-30 16:52:11.020   520   570 I am_kill : [0,4229,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
+12-30 16:52:11.028  1045  5296 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.deviceinfo.legal.WebViewLicensePreferenceController
+12-30 16:52:11.294  1045  1065 D PrefCtrlListHelper: Could not find Context-only controller for pref: com.android.settings.deviceinfo.legal.WebViewLicensePreferenceController
+12-30 16:52:14.238  4533  5470 I cr_CronetUrlRequestContext: destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@5e3c923
+12-30 16:52:18.019   133   133 I lowmemorykiller: lmkd data connection established
+12-30 16:52:18.044   133   133 I lowmemorykiller: Using psi monitors for memory pressure detection
+12-30 16:52:18.044   133   133 I lowmemorykiller: Properties reinitilized
+12-30 16:52:18.044  5631  5631 I lowmemorykiller: lmkd updated properties successfully
+12-30 16:52:18.044   133   133 I lowmemorykiller: lmkd data connection dropped
+12-30 16:52:18.044   133   133 I lowmemorykiller: closing lmkd data connection
+12-30 16:52:19.608   520   603 D ActivityManager: freezing 5256 com.google.android.webview
+12-30 16:52:19.625   520   603 I am_freeze: [5256,com.google.android.webview]
+12-30 16:52:19.638   520   603 I am_compact: [5256,com.google.android.webview,ANON,70844,47484,22632,26604,-2304,0,-2304,2304,13,SOME,0,945,19,147264,-544]
+12-30 16:52:20.000   520   546 I am_pss  : [4418,99001,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,69773312,46395392,14532608,140668928,0,3,3]
+12-30 16:52:20.027   520   546 I am_pss  : [2712,10134,com.google.android.webview:webview_service,7146496,8192,5135360,79519744,0,19,1]
+12-30 16:52:24.893   520  2802 I am_proc_died: [0,1447,com.google.android.gms,0,3]
+12-30 16:52:24.918   520  1387 I am_proc_died: [0,1402,com.google.android.gms.persistent,0,3]
+12-30 16:52:25.374   520  2126 I am_proc_died: [0,4538,com.google.android.gms.ui,700,15]
+12-30 16:52:28.653  5763  6048 D StrictMode: 	at org.chromium.net.AndroidNetworkLibrary.verifyServerCertificates(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):1)
+12-30 16:52:28.654  5763  6048 D StrictMode: 	at org.chromium.net.AndroidNetworkLibrary.verifyServerCertificates(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):1)
+12-30 16:52:34.127  5763  6046 D StrictMode: 	at org.chromium.net.AndroidNetworkLibrary.verifyServerCertificates(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):1)
+12-30 16:52:34.130  5763  6046 D StrictMode: 	at org.chromium.net.AndroidNetworkLibrary.verifyServerCertificates(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):1)
+12-30 16:52:47.017   520   546 I am_pss  : [5256,10134,com.google.android.webview,5410816,1265664,2794496,69505024,0,19,0]
