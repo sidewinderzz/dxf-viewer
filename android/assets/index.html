@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>DXF Viewer</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 4l9 5-9 5-9-5zM3 14l9 5 9-5"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+<symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+</defs></svg>
+
+<main id="home">
+  <header class="bar">
+    <h1>Drawings</h1>
+    <button class="icon" id="home-set" aria-label="Settings"><svg><use href="#i-more"/></svg></button>
+  </header>
+  <div id="find-row">
+    <label class="find"><svg><use href="#i-find"/></svg><input id="q" type="search" placeholder="Find a drawing" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></label>
+    <div class="seg" id="types" role="group" aria-label="File type"></div>
+  </div>
+  <div id="list"></div>
+  <footer><button class="primary" id="open"><svg><use href="#i-folder"/></svg>Open a file</button></footer>
+</main>
+
+<main id="view" hidden>
+  <header class="bar">
+    <button class="icon" id="v-back" aria-label="Back to drawings"><svg><use href="#i-back"/></svg></button>
+    <button class="name" id="v-name"><b></b><span></span></button>
+    <button class="unit" id="v-unit" aria-label="Change units"></button>
+    <button class="icon" id="v-layers" aria-label="Layers"><svg><use href="#i-layers"/></svg></button>
+    <button class="icon" id="v-more" aria-label="Drawing and settings"><svg><use href="#i-more"/></svg></button>
+  </header>
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <canvas id="loupe" hidden></canvas>
+    <button class="icon float" id="v-fit" aria-label="Fit drawing to screen"><svg><use href="#i-fit"/></svg></button>
+    <section id="sheet" aria-live="polite"></section>
+  </div>
+</main>
+
+<div id="shade" hidden></div>
+<section id="panel" hidden role="dialog" aria-modal="true"></section>
+<div id="toast" role="status"></div>
+<div id="busy" hidden><i></i><span></span></div>
+<script src="/engine.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

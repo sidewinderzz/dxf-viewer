@@ -86,6 +86,18 @@ DWG is Autodesk's closed format. When the free [ODA File Converter](https://www.
 
 While another program opens `.dxf` files, the top bar shows **Make default for .dxf**. Click it, choose **DXF Viewer**, then **Always**. (Windows only lets you make this choice yourself, not apps.) **Help → Windows Default Apps…** does the same for `.dwg`.
 
+## Android app
+
+`android/` is DXF Viewer for phones: find and open DXF, DWG and SVG files, pinch to zoom, and tap one or two things to measure them with the same measuring code as the PC viewer. DWG files open without a converter. The app has no internet permission, so drawings stay on the phone.
+
+- **Tap** a line, hole or arc to measure it, and a second one to measure between them. **Hold** for a magnifier that snaps to endpoints, midpoints and centers. Tap a value to copy it.
+- Files open from the in-app list (needs file access), from **Open a file** (which includes Google Drive), or with **Open with** and **Share** in other apps.
+- SVG shapes become lines, arcs and circles that can be measured. An SVG with no real-world size says so, and you can choose how to read it.
+
+It is a small Java shell (`android/src`) around a built-in page (`android/assets`), with the reader (`crates/dxfview-mobile`) compiled to WebAssembly. Build it with `android/build-wasm.sh`, `android/build-apk.sh` and `android/sign-apk.sh`; the *Android app* GitHub workflow does the first two and tries the result on an emulator. To work on the page in a desktop browser: `android/stage.sh /tmp/www && node android/test/serve.js /tmp/www <folder of drawings>`.
+
+DWG reading is by [acadrust](https://github.com/hakanaktt/acadrust) (MPL-2.0, unmodified) and SVG reading by [usvg](https://github.com/linebender/resvg) (MIT/Apache-2.0).
+
 ## Updates
 
 A few seconds after startup and then every four hours the app checks:

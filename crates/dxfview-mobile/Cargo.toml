@@ -1,0 +1,18 @@
+[package]
+name = "dxfview-mobile"
+version = "0.1.0"
+edition = "2024"
+description = "The DXF, DWG and SVG reader and measuring tools inside the DXF Viewer Android app"
+license = "MIT"
+repository = "https://github.com/sidewinderzz/dxf-viewer"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+dxfview-core = { path = "../dxfview-core", default-features = false }
+# Native DWG reading (MPL-2.0, used unmodified), so no converter is needed on the phone.
+acadrust = { version = "=0.7.0", default-features = false }
+usvg = { version = "=0.51.0", default-features = false, features = ["svgz"] }
+serde_json = "1.0"
