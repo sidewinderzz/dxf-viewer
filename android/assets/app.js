@@ -165,7 +165,8 @@ async function openFile(f) {
     await paint();
     if (n !== opening) return;
     // A new engine per file: a crash on a damaged file cannot affect the next one.
-    en = null; const e = new Engine(mod);
+    en = null; const e = await Engine.start(mod);
+    if (n !== opening) return;
     let info;
     try { info = e.open(bytes); } catch (x) {
       if (x instanceof UserError) throw x;

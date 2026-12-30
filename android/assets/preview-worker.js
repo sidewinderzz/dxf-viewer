@@ -10,7 +10,7 @@ onmessage = async (e) => {
     const r = await fetch(url);
     if (!r.ok) throw new Error('unreadable');
     // A new engine per file, so one bad file cannot spoil the next.
-    const en = new Engine(mod);
+    const en = await Engine.start(mod);
     const info = en.open(new Uint8Array(await r.arrayBuffer()));
     if (!info.ext) throw new Error('nothing to draw');
     const [x0, y0, x1, y1] = info.ext, w = Math.max(x1 - x0, 1e-9), h = Math.max(y1 - y0, 1e-9);

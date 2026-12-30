@@ -6,7 +6,14 @@ class Engine {
     if (!r.ok) throw new Error('engine missing');
     return WebAssembly.compile(await r.arrayBuffer());
   }
-  constructor(mod) {
+  // Not `new WebAssembly.Instance`: older Android web views refuse that on the page's own thread.
+  static async start(mod) {
+    const e = new Engine();
+    e.x = (await WebAssembly.instantiate(mod, e.imports(mod))).exports;
+    if (e.x._initialize) e.x._initialize();
+    return e;
+  }
+  imports(mod) {
     // The few operating-system calls Rust's standard library makes.
     const mem = () => new DataView(this.x.memory.buffer);
     const sys = {
@@ -31,8 +38,7 @@ class Engine {
     for (const i of WebAssembly.Module.imports(mod)) {
       (imports[i.module] ||= {})[i.name] = sys[i.name] || (() => 8);
     }
-    this.x = new WebAssembly.Instance(mod, imports).exports;
-    if (this.x._initialize) this.x._initialize();
+    return imports;
   }
   text() {
     const p = this.x.dv_text_ptr(), n = this.x.dv_text_len();
